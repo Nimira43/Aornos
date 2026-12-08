@@ -1,0 +1,80 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #030405;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+}
+
+/* ---- Tuning panel (toggle with the ` key) ---- */
+#tuner {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  width: 300px;
+  padding: 12px 14px;
+  background: rgba(6, 14, 18, 0.92);
+  border: 1px solid #2a6a78;
+  color: #9eefff;
+  font:
+    13px 'Share Tech Mono',
+    monospace;
+  display: none;
+  z-index: 10;
+}
+
+#tuner.open {
+  display: block;
+}
+
+#tuner h3 {
+  margin: 0 0 8px;
+  font:
+    600 15px 'Cinzel',
+    serif;
+  color: #9fb8c0;
+  letter-spacing: 2px;
+}
+
+#tuner .row {
+  display: grid;
+  grid-template-columns: 110px 1fr 48px;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+#tuner input[type='range'] {
+  width: 100%;
+  accent-color: #5fe8ff;
+}
+
+#tuner .val {
+  text-align: right;
+}
+
+#tuner .buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+#tuner button {
+  flex: 1;
+  background: #0d2a31;
+  color: #9eefff;
+  border: 1px solid #2a6a78;
+  font:
+    12px 'Share Tech Mono',
+    monospace;
+  padding: 5px;
+  cursor: pointer;
+}
+
+#tuner button:hover {
+  background: #154550;
+}

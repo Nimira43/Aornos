@@ -16,10 +16,13 @@ export class Ship {
     this.shield = false
     this.alive = true
     this.pinned = false // held by the mooring beams
+    this.shields = CONFIG.shieldMax
+    this.invuln = 0 // brief grace after taking a hit
     this.charge = 0 // 0..1 beam charge, for rendering
   }
 
   update(dt, inp, level, gravity) {
+    this.invuln = Math.max(0, this.invuln - dt)
     if (inp.left) this.angle -= CONFIG.rotSpeed * dt
     if (inp.right) this.angle += CONFIG.rotSpeed * dt
 

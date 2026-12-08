@@ -6,6 +6,9 @@ import {
   drawTether,
   drawBullets,
   drawMooring,
+  drawTurrets,
+  drawFuelCells,
+  drawTractor,
 } from './actors.js'
 import { drawHud } from './hud.js'
 import { drawTitle } from './title.js'
@@ -106,7 +109,10 @@ export class Renderer {
     drawFumes(ctx, game.level, t)
     drawCave(ctx, game.level, t)
 
+    drawTurrets(ctx, game.turrets, t)
+    drawFuelCells(ctx, game.fuelCells, t)
     if (!actors) return
+    drawTractor(ctx, game.ship, game.fuelCells, t)
     if (game.ship.alive && game.orb.state === 'attached')
       drawTether(ctx, game.tether)
     drawMooring(ctx, game, t)

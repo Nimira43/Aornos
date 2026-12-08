@@ -23,6 +23,9 @@ function bboxOf(polys) {
  *  walls:  array of closed polygons [[x,y],...]. The first is the cavern outline
  *          (you fly inside it); later ones are rocks inside the cavern.
  *  fumes:  [{ poly, gravityMul, drain }]: toxic zones (heavier gravity, fuel drain)
+ *  turrets: [{ x, y, nx, ny }]: wall turrets; (nx, ny) is the wall normal
+ *          pointing into the cavern
+ *  fuel:   [{ x, y }]: fuel cells for the tractor beam
  *  bay:    { x, y, width, depth, wall, top, holdTime }: the launch bay. Two
  *          pillars hang from `top`; the ship is held at (x, y) by mooring beams.
  */
@@ -83,6 +86,8 @@ export function loadLevel(data) {
     walls,
     grid,
     fumes,
+    turrets: data.turrets || [],
+    fuel: data.fuel || [],
     bounds: bboxOf(walls),
 
     fumeAt(x, y) {

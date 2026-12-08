@@ -20,6 +20,7 @@ async function boot() {
   const renderer = new Renderer(document.getElementById('game'))
   const game = new Game()
   initTuner()
+  if (import.meta.env.DEV) window.__aornos = game // console access while developing
 
   startLoop(
     (dt) => game.update(dt),

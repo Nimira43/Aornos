@@ -23,7 +23,7 @@ npm run dev
 | P / Esc       | Pause                                                  |
 | `             | Tuning panel                                           |
 
-## Status: milestones 1–4
+## Status: milestones 1–5
 
 - [x] Ship physics: fixed 120 Hz timestep, gravity, drag, fuel
 - [x] Vector cave levels from JSON, spatial-hash collision, death and respawn
@@ -33,11 +33,18 @@ npm run dev
 - [x] Glow rendering, breathing walls, particles, screen shake, title screen
 - [x] Launch bay with mooring beams (a nod to _1985: The Day After_)
 - [x] 4: Tap fire, charge beam with recoil, Orb gun (fires with you, or on its own when launched)
-- [ ] 5: Turrets, fuel cells, tractor beam
+- [x] Shields bar: turret hits drain it (4 hits), the next hit with it empty is fatal; brief invulnerability after each hit
+- [x] Turret grace period after launch, plus lock-on time before a turret's first shot
+- [x] 5: Wall turrets (track, telegraph, fire), Orb blocks enemy fire and grinds turrets, beam swallows enemy shots, fuel cells and tractor beam, score
 - [ ] 6: Reactor, countdown, forced-scroll escape
 - [ ] 7: Guardian boss
 - [ ] 8: Sound and polish
 - [ ] 9: Caverns II–VI
+
+## Debugging
+
+Under `npm run dev`, the game is available in the console as `window.__aornos`
+(for example `__aornos.ship.fuel = 1000`). It is not exposed in production builds.
 
 ## Tuning
 
@@ -59,7 +66,7 @@ src/
     collide.js   segment grid, circle-vs-wall, point-in-polygon
     tether.js    rope constraint (gameplay) + Verlet chain (visual)
   entities/
-    ship.js  orb.js  bullets.js
+    ship.js  orb.js  bullets.js  turret.js  fuelCell.js
   level/
     loader.js
     levels/01-the-throat.json
@@ -78,6 +85,9 @@ src/
   "fumes": [ { "poly": [[x,y], ...], "gravityMul": 1.8, "drain": 20 } ]
 }
 ```
+
+`turrets` are `{ x, y, nx, ny }`, where `(nx, ny)` is the wall normal pointing into
+the cavern. `fuel` cells are `{ x, y }`.
 
 The first wall polygon is the cavern outline (you fly inside it). Any further
 polygons are rocks inside the cavern. `bay` builds the launch bay's two pillars

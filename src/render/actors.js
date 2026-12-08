@@ -13,6 +13,7 @@ const SHIP_PATH = (() => {
 
 export function drawShip(ctx, ship, t) {
   if (!ship.alive) return
+  if (ship.invuln > 0 && Math.floor(t * 20) % 2 === 0) return // hit blink
   ctx.save()
   ctx.translate(ship.x, ship.y)
   ctx.rotate(ship.angle)
@@ -111,6 +112,22 @@ export function drawBullets(ctx, bullets) {
     const dx = b.vx / sp
     const dy = b.vy / sp
 
+    if (b.enemy) {
+      // turret fire: a hot red-pink spark, easy to read against the cyan
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 2.6)
+      g.addColorStop(0, 'rgba(255, 235, 230, 1)')
+      g.addColorStop(0.35, 'rgba(255, 90, 74, 0.85)')
+      g.addColorStop(1, 'rgba(255, 48, 32, 0)')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.arc(b.x, b.y, b.r * 2.6, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+      continue
+    }
+
     if (b.kind === 'shot') {
       const trail = new Path2D()
       trail.moveTo(b.x - dx * 9, b.y - dy * 9)
@@ -200,4 +217,123 @@ export function drawMooring(ctx, game, t) {
     }
   })
   ctx.restore()
+}
+
+/** Biomechanical turrets: a steel dome with a red eye that brightens before it fires. */
+export function drawTurrets(ctx, turrets, t) {
+  for (const tu of turrets) {
+    const cx = tu.cx
+    const cy = tu.cy
+
+    if (tu.dead) {
+      // burnt-out stub
+      const stub = new Path2D()
+      stub.arc(cx, cy, 9, tu.base - Math.PI / 2, tu.base + Math.PI / 2)
+      glowStroke(ctx, stub, '#8fa5ae', 1, 0.25)
+      continue
+    }
+
+    // barrel
+    const barrel = new Path2D()
+    barrel.moveTo(cx + Math.cos(tu.aim) * 6, cy + Math.sin(tu.aim) * 6)
+    barrel.lineTo(cx + Math.cos(tu.aim) * 15, cy + Math.sin(tu.aim) * 15)
+    glowStroke(ctx, barrel, '#ff5a4a', 1.6, 0.9)
+
+    // dome + ribs
+    const dome = new Path2D()
+    dome.arc(cx, cy, 12, tu.base - Math.PI / 2, tu.base + Math.PI / 2)
+    dome.closePath()
+    for (const k of [-0.9, 0, 0.9]) {
+      const a = tu.base + k
+      dome.moveTo(cx + Math.cos(a) * 5, cy + Math.sin(a) * 5)
+      dome.lineTo(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12)
+    }
+    ctx.fillStyle = 'rgba(20, 12, 12, 0.9)'
+    ctx.fill(dome)
+    glowStroke(
+      ctx,
+      dome,
+      tu.flash > 0 ? '#ffffff' : '#8fa5ae',
+      1.3,
+      0.8 + tu.flash * 0.2,
+    )
+
+    // eye
+    const ready = tu.readiness
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3 + tu.id)
+    const r = 3.5 + ready * 3
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 2)
+    const a = 0.35 + pulse * 0.25 + ready * 0.6
+    g.addColorStop(0, `rgba(255, 220, 210, ${Math.min(1, a)})`)
+    g.addColorStop(0.4, `rgba(255, 60, 40, ${Math.min(1, a * 0.8)})`)
+    g.addColorStop(1, 'rgba(255, 48, 32, 0)')
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(cx, cy, r * 2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
+const CELL_PATH = (() => {
+  const p = new Path2D()
+  p.roundRect(-6, -8, 12, 16, 3)
+  p.moveTo(-6, -2)
+  p.lineTo(6, -2)
+  p.moveTo(-6, 2)
+  p.lineTo(6, 2)
+  return p
+})()
+
+export function drawFuelCells(ctx, cells, t) {
+  for (const f of cells) {
+    if (f.taken) continue
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3 + f.homeX)
+    ctx.save()
+    ctx.translate(f.x, f.y)
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 16)
+    g.addColorStop(0, `rgba(109, 255, 138, ${0.18 + pulse * 0.15})`)
+    g.addColorStop(1, 'rgba(109, 255, 138, 0)')
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.fillStyle = g
+    ctx.fillRect(-16, -16, 32, 32)
+    ctx.globalCompositeOperation = 'source-over'
+    glowStroke(ctx, CELL_PATH, '#6dff8a', 1.2, 0.75 + pulse * 0.25)
+    ctx.restore()
+  }
+}
+
+/** Twin tractor lines from the ship to any cell it's pulling in. */
+export function drawTractor(ctx, ship, cells, t) {
+  if (!ship.alive || !ship.shield) return
+  for (const f of cells) {
+    if (!f.beamed || f.taken) continue
+    const dx = f.x - ship.x
+    const dy = f.y - ship.y
+    const d = Math.hypot(dx, dy) || 1
+    const px = (-dy / d) * 7
+    const py = (dx / d) * 7
+    const beam = new Path2D()
+    beam.moveTo(ship.x, ship.y)
+    beam.lineTo(f.x + px, f.y + py)
+    beam.moveTo(ship.x, ship.y)
+    beam.lineTo(f.x - px, f.y - py)
+    glowStroke(ctx, beam, '#6dff8a', 0.9, 0.5 + Math.random() * 0.3)
+
+    // rings travelling up the beam
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = '#6dff8a'
+    ctx.lineWidth = 1
+    for (let k = 0; k < 3; k++) {
+      const fr = 1 - ((t * 2.2 + k / 3) % 1)
+      ctx.globalAlpha = 0.6 * fr
+      ctx.beginPath()
+      ctx.arc(ship.x + dx * fr, ship.y + dy * fr, 3 + 5 * fr, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
 }

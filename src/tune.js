@@ -18,6 +18,12 @@ const DEFS = [
   ['chargeTime', 0.3, 3, 0.05],
   ['beamSpeed', 200, 1000, 10],
   ['recoil', 0, 600, 10],
+  ['turretInterval', 0.4, 4, 0.1],
+  ['turretGrace', 0, 10, 0.5],
+  ['turretLockTime', 0, 3, 0.1],
+  ['shieldHit', 5, 100, 5],
+  ['enemyShotSpeed', 80, 500, 10],
+  ['tractorRange', 40, 200, 5],
 ]
 
 /** Live tuning panel for the feel numbers. Toggle with the ` key. */

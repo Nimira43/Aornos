@@ -25,25 +25,56 @@ export function drawHud(ctx, game, w, h) {
   const frac = ship.fuel / CONFIG.fuelMax
   const low = frac < 0.2
   ctx.strokeStyle = 'rgba(127, 232, 255, 0.6)'
-  ctx.strokeRect(70.5, 20.5, 180, 10)
+  ctx.strokeRect(92.5, 20.5, 180, 10)
   ctx.fillStyle =
     low && Math.floor(t * 4) % 2 ? '#ff4a3a' : low ? '#a02a20' : '#7fe8ff'
-  ctx.fillRect(72, 22, 177 * frac, 7)
+  ctx.fillRect(94, 22, 177 * frac, 7)
   glowText(
     ctx,
     String(Math.ceil(ship.fuel)).padStart(4, '0'),
-    262,
+    284,
     18,
     '#7fe8ff',
   )
 
+  // Shields
+  const sf = ship.shields / CONFIG.shieldMax
+  const empty = ship.shields <= 0
+  const blink = Math.floor(t * 4) % 2 === 0
+  glowText(ctx, 'SHIELDS', 20, 40, empty && blink ? '#ffffff' : '#7fe8ff')
+  ctx.strokeStyle = 'rgba(127, 232, 255, 0.6)'
+  ctx.lineWidth = 1
+  ctx.strokeRect(92.5, 42.5, 180, 10)
+  // segment marks, one per hit the bar can absorb
+  const segs = Math.round(CONFIG.shieldMax / CONFIG.shieldHit)
+  ctx.fillStyle = ship.invuln > 0 ? '#ffffff' : '#7fe8ff'
+  ctx.fillRect(94, 44, 177 * sf, 7)
+  ctx.fillStyle = '#030405'
+  for (let i = 1; i < segs; i++) ctx.fillRect(93 + (178 * i) / segs, 44, 2, 7)
+  if (empty && blink) {
+    ctx.font = `22px ${WARN}`
+    glowText(ctx, 'NO SHIELDS', 284, 37, '#ffffff', 10)
+    ctx.font = `14px ${MONO}`
+  }
+
+  // Beam charge
+  glowText(ctx, 'BEAM', 20, 62, '#7fe8ff')
+  ctx.strokeStyle = 'rgba(127, 232, 255, 0.6)'
+  ctx.lineWidth = 1
+  ctx.strokeRect(92.5, 64.5, 180, 10)
+  if (ship.charge > 0) {
+    const full = ship.charge >= 1
+    ctx.fillStyle = full && Math.floor(t * 12) % 2 ? '#ffffff' : '#7fe8ff'
+    ctx.fillRect(94, 66, 177 * ship.charge, 7)
+  }
+
   // Lives
-  glowText(ctx, 'SHIPS', 20, 40, '#7fe8ff')
+  glowText(ctx, 'SHIPS', 20, 84, '#7fe8ff')
   ctx.strokeStyle = '#5fe8ff'
   ctx.lineWidth = 1.2
   for (let i = 0; i < Math.max(0, game.lives); i++) {
-    const x = 82 + i * 18
-    const y = 47
+    const x = 100 + i * 18
+    const y = 91
     ctx.beginPath()
     ctx.moveTo(x, y - 6)
     ctx.lineTo(x + 5, y + 6)
@@ -51,17 +82,6 @@ export function drawHud(ctx, game, w, h) {
     ctx.lineTo(x - 5, y + 6)
     ctx.closePath()
     ctx.stroke()
-  }
-
-  // Beam charge
-  glowText(ctx, 'BEAM', 20, 62, '#7fe8ff')
-  ctx.strokeStyle = 'rgba(127, 232, 255, 0.6)'
-  ctx.lineWidth = 1
-  ctx.strokeRect(70.5, 64.5, 180, 10)
-  if (ship.charge > 0) {
-    const full = ship.charge >= 1
-    ctx.fillStyle = full && Math.floor(t * 12) % 2 ? '#ffffff' : '#7fe8ff'
-    ctx.fillRect(72, 66, 177 * ship.charge, 7)
   }
 
   // Orb + gravity
@@ -80,6 +100,13 @@ export function drawHud(ctx, game, w, h) {
   )
   const g = game.gravity * level.gravityMulAt(ship.x, ship.y)
   glowText(ctx, `G  ${g.toFixed(0)}`, w - 20, 40, '#7fe8ff')
+  glowText(
+    ctx,
+    `SCORE  ${String(game.score).padStart(6, '0')}`,
+    w - 20,
+    62,
+    '#7fe8ff',
+  )
 
   // Level name
   ctx.textAlign = 'center'
@@ -116,7 +143,7 @@ export function drawHud(ctx, game, w, h) {
   ctx.globalAlpha = 0.45
   ctx.fillStyle = '#9eefff'
   ctx.fillText(
-    '← → ROTATE   ↑ THRUST   SHIFT SHIELD   SPACE FIRE (HOLD: BEAM)   X ORB   R RESET   P PAUSE   ` TUNE',
+    '← → ROTATE   ↑ THRUST   SHIFT DEFLECTOR/TRACTOR   SPACE FIRE (HOLD: BEAM)   X ORB   R RESET   P PAUSE   ` TUNE',
     w / 2,
     h - 26,
   )

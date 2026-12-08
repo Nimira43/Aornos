@@ -4,6 +4,8 @@ import { loadLevel } from './level/loader.js'
 import { Ship } from './entities/ship.js'
 import { Orb } from './entities/orb.js'
 import { Bullets } from './entities/bullets.js'
+import { Turret } from './entities/turret.js'
+import { FuelCell } from './entities/fuelCell.js'
 import { Tether, ropeConstraint } from './physics/tether.js'
 import { collideCircle } from './physics/collide.js'
 import { Camera } from './camera.js'
@@ -22,9 +24,13 @@ export class Game {
     this.bullets = new Bullets(240)
     this.tether = new Tether(12)
     this.camera = new Camera()
-    this.particles = new Particles(1200)
+    this.particles = new Particles(1600)
+    this.turrets = this.level.turrets.map((t, i) => new Turret(t, i))
+    this.fuelCells = this.level.fuel.map((f) => new FuelCell(f))
     this.lives = 3
+    this.score = 0
     this.mooring = { active: false, timer: 0, hold: 1.8 }
+    this.grace = 0 // turrets hold fire while this counts down after launch
     this.weapon = { hold: 0, cooldown: 0 }
     this.resetPositions()
   }
@@ -51,10 +57,16 @@ export class Game {
     this.mooring.timer = 0
     this.mooring.hold = bay ? bay.holdTime : 0
     this.ship.pinned = this.mooring.active
+    this.grace = CONFIG.turretGrace
+    for (const t of this.turrets) t.lock = 0
   }
 
   newGame() {
     this.lives = 3
+    this.score = 0
+    // destroyed turrets and collected fuel stay gone between lives, as in Thrust
+    for (const t of this.turrets) t.reset()
+    for (const f of this.fuelCells) f.reset()
     this.resetPositions()
     this.setState('play')
   }
@@ -140,7 +152,11 @@ export class Game {
     this.collideOrb()
     if (ship.alive) this.collideShip()
 
+    this.updateTurrets(dt)
+    this.updateFuel(dt)
     this.bullets.update(dt, level, (b, hit) => this.bulletHitWall(b, hit))
+    this.resolveBullets()
+    this.orbGrind(dt)
 
     if (ship.alive && orb.state === 'attached') {
       this.tether.update(
@@ -155,7 +171,7 @@ export class Game {
     }
   }
 
-  // mooring
+  // ---------------------------------------------------------------- mooring
 
   holdShip() {
     const { ship } = this
@@ -204,7 +220,7 @@ export class Game {
     this.camera.shake(2.5)
   }
 
-  // weapons
+  // ---------------------------------------------------------------- weapons
 
   updateWeapons(dt, controllable) {
     const { ship } = this
@@ -318,7 +334,244 @@ export class Game {
     }
   }
 
-  // collisions
+  // ---------------------------------------------------------------- enemies
+
+  updateTurrets(dt) {
+    const active = this.state === 'play' && !this.mooring.active
+    if (active) this.grace = Math.max(0, this.grace - dt)
+    const armed = active && this.grace <= 0
+    for (const t of this.turrets) {
+      if (!t.update(dt, this.ship, this.level, active, armed)) continue
+      const m = t.muzzle()
+      const s = CONFIG.enemyShotSpeed
+      this.bullets.spawn(m.x, m.y, Math.cos(t.aim) * s, Math.sin(t.aim) * s, {
+        kind: 'shot',
+        r: 3,
+        damage: 1,
+        life: 3,
+        enemy: true,
+      })
+      for (let i = 0; i < 4; i++) {
+        const a = t.aim + (Math.random() - 0.5) * 0.8
+        const v = 40 + Math.random() * 80
+        this.particles.spawn(
+          m.x,
+          m.y,
+          Math.cos(a) * v,
+          Math.sin(a) * v,
+          0.2,
+          '#ff5a4a',
+          1.4,
+          0,
+          4,
+        )
+      }
+    }
+  }
+
+  damageTurret(t, amount) {
+    if (t.dead) return
+    t.hp -= amount
+    t.flash = 1
+    if (t.hp <= 0) this.destroyTurret(t)
+  }
+
+  destroyTurret(t) {
+    t.dead = true
+    this.score += 250
+    const colours = ['#ff5a4a', '#ff3020', '#ffffff', '#8fa5ae', '#bff6ff']
+    for (let i = 0; i < 70; i++) {
+      const a = t.base + (Math.random() - 0.5) * 2.6
+      const v = 40 + Math.random() * 220
+      this.particles.spawn(
+        t.cx,
+        t.cy,
+        Math.cos(a) * v,
+        Math.sin(a) * v,
+        0.4 + Math.random() * 0.8,
+        colours[(Math.random() * colours.length) | 0],
+        1.4 + Math.random() * 1.8,
+        this.gravity * 0.6,
+        1,
+      )
+    }
+    this.camera.shake(6)
+  }
+
+  /** Bullet-vs-entity hits, after bullets have moved. */
+  resolveBullets() {
+    const { ship, orb } = this
+    const pool = this.bullets.pool
+
+    for (const b of pool) {
+      if (!b.alive) continue
+
+      if (b.enemy) {
+        // the Orb soaks up enemy fire, R-Type style
+        const od = CONFIG.orbRadius + b.r + 1
+        if (Math.hypot(b.x - orb.x, b.y - orb.y) < od) {
+          b.alive = false
+          this.sparks(b.x, b.y, b.x - orb.x, b.y - orb.y, '#bff6ff', 6)
+          continue
+        }
+        if (
+          ship.alive &&
+          Math.hypot(b.x - ship.x, b.y - ship.y) < CONFIG.shipRadius + b.r
+        ) {
+          b.alive = false
+          if (ship.shield) {
+            this.sparks(b.x, b.y, b.x - ship.x, b.y - ship.y, '#9ff6ff', 8)
+          } else {
+            this.hitShip(b)
+          }
+        }
+        continue
+      }
+
+      // player fire vs turrets
+      for (const t of this.turrets) {
+        if (t.dead || b.hits.includes(t.id)) continue
+        if (Math.hypot(b.x - t.cx, b.y - t.cy) > 12 + b.r) continue
+        this.damageTurret(t, b.damage)
+        this.sparks(
+          b.x,
+          b.y,
+          -b.vx,
+          -b.vy,
+          '#ff7a6a',
+          b.kind === 'beam' ? 14 : 5,
+        )
+        if (b.pierce) {
+          b.hits.push(t.id)
+        } else {
+          b.alive = false
+          break
+        }
+      }
+
+      // a charged beam swallows enemy shots in its path
+      if (b.alive && b.kind === 'beam') {
+        for (const e of pool) {
+          if (!e.alive || !e.enemy) continue
+          if (Math.hypot(e.x - b.x, e.y - b.y) < b.r * 1.6 + e.r) {
+            e.alive = false
+            this.sparks(e.x, e.y, e.vx, e.vy, '#bff6ff', 4)
+          }
+        }
+      }
+    }
+
+    // flying into a turret is as fatal as flying into rock
+    if (ship.alive) {
+      for (const t of this.turrets) {
+        if (t.dead) continue
+        const dx = ship.x - t.cx
+        const dy = ship.y - t.cy
+        const d = Math.hypot(dx, dy)
+        if (d >= 12 + CONFIG.shipRadius) continue
+        if (!ship.shield) {
+          this.killShip()
+          return
+        }
+        const push = 12 + CONFIG.shipRadius - d
+        ship.x += (dx / d) * push
+        ship.y += (dy / d) * push
+        const vn = (ship.vx * dx + ship.vy * dy) / d
+        if (vn < 0) {
+          ship.vx -= (1 + CONFIG.restitution) * vn * (dx / d)
+          ship.vy -= (1 + CONFIG.restitution) * vn * (dy / d)
+        }
+      }
+    }
+  }
+
+  /** A turret shot strikes the hull: drain the shields, or destroy the ship if they're gone. */
+  hitShip(b) {
+    const { ship } = this
+    if (ship.invuln > 0) return
+    if (ship.shields <= 0) {
+      this.killShip()
+      return
+    }
+    ship.shields = Math.max(0, ship.shields - CONFIG.shieldHit)
+    ship.invuln = CONFIG.hitInvuln
+
+    // a small shove in the direction of the shot
+    const sp = Math.hypot(b.vx, b.vy) || 1
+    ship.vx += (b.vx / sp) * 40
+    ship.vy += (b.vy / sp) * 40
+
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2
+      const v = 40 + Math.random() * 120
+      this.particles.spawn(
+        ship.x,
+        ship.y,
+        ship.vx + Math.cos(a) * v,
+        ship.vy + Math.sin(a) * v,
+        0.25 + Math.random() * 0.3,
+        Math.random() < 0.5 ? '#ffffff' : '#ff7a6a',
+        1.5,
+        0,
+        3,
+      )
+    }
+    this.camera.shake(ship.shields <= 0 ? 7 : 4)
+  }
+
+  /** The Orb damages any turret it's pressed against. */
+  orbGrind(dt) {
+    const { orb } = this
+    for (const t of this.turrets) {
+      if (t.dead) continue
+      const dx = orb.x - t.cx
+      const dy = orb.y - t.cy
+      const d = Math.hypot(dx, dy)
+      const min = 12 + CONFIG.orbRadius
+      if (d >= min) continue
+      const push = min - d
+      orb.x += (dx / d) * push
+      orb.y += (dy / d) * push
+      this.damageTurret(t, CONFIG.orbContactDps * dt)
+      if (Math.random() < 0.3)
+        this.sparks(
+          orb.x - (dx / d) * CONFIG.orbRadius,
+          orb.y - (dy / d) * CONFIG.orbRadius,
+          dx,
+          dy,
+          '#ff7a6a',
+          2,
+        )
+    }
+  }
+
+  // ------------------------------------------------------------------- fuel
+
+  updateFuel(dt) {
+    const { ship } = this
+    for (const f of this.fuelCells) {
+      if (!f.update(dt, ship)) continue
+      ship.fuel = Math.min(CONFIG.fuelMax, ship.fuel + CONFIG.fuelCellAmount)
+      this.score += 100
+      for (let i = 0; i < 24; i++) {
+        const a = Math.random() * Math.PI * 2
+        const v = 30 + Math.random() * 90
+        this.particles.spawn(
+          ship.x,
+          ship.y,
+          ship.vx + Math.cos(a) * v,
+          ship.vy + Math.sin(a) * v,
+          0.4 + Math.random() * 0.3,
+          Math.random() < 0.5 ? '#6dff8a' : '#ffffff',
+          1.5,
+          0,
+          3,
+        )
+      }
+    }
+  }
+
+  // ------------------------------------------------------------- collisions
 
   collideShip() {
     const { ship, level } = this
@@ -409,7 +662,7 @@ export class Game {
     this.setState('dead')
   }
 
-  //- particles
+  // -------------------------------------------------------------- particles
 
   emitThrust() {
     const { ship } = this

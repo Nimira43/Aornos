@@ -1,6 +1,7 @@
 import { raycastWalls } from '../physics/collide.js'
 
 // kind: 'shot' (tap fire, ship or Orb) | 'beam' (charged shot)
+// enemy: true for turret fire
 export class Bullets {
   constructor(max = 200) {
     this.pool = Array.from({ length: max }, () => ({ alive: false }))
@@ -21,6 +22,9 @@ export class Bullets {
     b.pierce = !!opts.pierce
     b.life = b.maxLife = opts.life
     b.charge = opts.charge ?? 0
+    b.enemy = !!opts.enemy
+    b.hits = b.hits || []
+    b.hits.length = 0 // targets a piercing beam has already damaged
     return b
   }
 

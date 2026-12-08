@@ -30,6 +30,26 @@ export const CONFIG = {
   recoil: 240, // kick from a full-charge beam (scales with charge²)
   orbFireInterval: 0.4, // a launched Orb fires on its own this often
 
+  // Shields: turret hits wear these down. At zero, the next hit is fatal.
+  shieldMax: 100,
+  shieldHit: 25, // four hits empty the bar, the fifth destroys the ship
+  hitInvuln: 0.7, // seconds of grace after a hit, so one volley can't chain-kill you
+
+  // Turrets
+  turretHp: 3,
+  turretGrace: 4, // seconds after the mooring beams release before any turret may fire
+  turretLockTime: 1.2, // a turret must watch you this long before its first shot
+  turretRange: 520,
+  turretTurn: 2.4, // radians per second
+  turretInterval: 1.7, // seconds between shots
+  enemyShotSpeed: 230,
+  orbContactDps: 8, // the Orb grinds through turrets it touches
+
+  // Tractor beam (Shift: shares the shield key, as in Thrust)
+  tractorRange: 90,
+  tractorPull: 160,
+  fuelCellAmount: 300,
+
   // World
   gravityScale: 1, // multiplies each level's gravity
 

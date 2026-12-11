@@ -337,3 +337,68 @@ export function drawTractor(ctx, ship, cells, t) {
     ctx.restore()
   }
 }
+
+/** Limpet guns: small spiked barnacles in the rock, with a red slit eye. */
+export function drawLimpets(ctx, limpets, t) {
+  for (const l of limpets) {
+    const cx = l.cx
+    const cy = l.cy
+    const a0 = l.base
+
+    if (l.dead) {
+      const stub = new Path2D()
+      stub.arc(cx, cy, 6, a0 - Math.PI / 2, a0 + Math.PI / 2)
+      glowStroke(ctx, stub, '#8fa5ae', 0.9, 0.25)
+      continue
+    }
+
+    // half-octagon shell with spines
+    const shell = new Path2D()
+    for (let i = 0; i <= 4; i++) {
+      const a = a0 - Math.PI / 2 + (i * Math.PI) / 4
+      const x = cx + Math.cos(a) * l.r
+      const y = cy + Math.sin(a) * l.r
+      if (i === 0) shell.moveTo(x, y)
+      else shell.lineTo(x, y)
+    }
+    shell.closePath()
+    ctx.fillStyle = 'rgba(20, 12, 12, 0.9)'
+    ctx.fill(shell)
+    for (const k of [-1.15, -0.55, 0.55, 1.15]) {
+      const a = a0 + k
+      shell.moveTo(cx + Math.cos(a) * l.r, cy + Math.sin(a) * l.r)
+      shell.lineTo(cx + Math.cos(a) * (l.r + 4), cy + Math.sin(a) * (l.r + 4))
+    }
+    glowStroke(
+      ctx,
+      shell,
+      l.flash > 0 ? '#ffffff' : '#8fa5ae',
+      1.1,
+      0.8 + l.flash * 0.2,
+    )
+
+    // nozzle: fixed, straight out of the wall
+    const nozzle = new Path2D()
+    nozzle.moveTo(cx + Math.cos(a0) * 5, cy + Math.sin(a0) * 5)
+    nozzle.lineTo(cx + Math.cos(a0) * 11, cy + Math.sin(a0) * 11)
+    glowStroke(ctx, nozzle, '#ff5a4a', 1.4, l.awake ? 0.9 : 0.4)
+
+    // slit eye across the shell, glowing up before each burst
+    const ready = l.readiness
+    const px = -Math.sin(a0)
+    const py = Math.cos(a0)
+    const len = 3 + ready * 2
+    const eye = new Path2D()
+    eye.moveTo(cx - px * len, cy - py * len)
+    eye.lineTo(cx + px * len, cy + py * len)
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2 + l.id)
+    const glow = l.awake ? 0.45 + pulse * 0.2 + ready * 0.6 : 0.2
+    glowStroke(
+      ctx,
+      eye,
+      ready > 0.6 ? '#ffd8d0' : '#ff5a4a',
+      1.2 + ready,
+      Math.min(1, glow),
+    )
+  }
+}

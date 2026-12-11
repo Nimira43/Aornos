@@ -1,5 +1,7 @@
 # Aornos
 
+## by Nick Rabone
+
 _Beneath the lake, nothing flies._
 
 A Thrust / Gravitar-style cave flyer with R-Type elements. Vanilla JS, Canvas 2D, Vite.
@@ -35,6 +37,7 @@ npm run dev
 - [x] 4: Tap fire, charge beam with recoil, Orb gun (fires with you, or on its own when launched)
 - [x] Shields bar: turret hits drain it (4 hits), the next hit with it empty is fatal; brief invulnerability after each hit
 - [x] Turret grace period after launch, plus lock-on time before a turret's first shot
+- [x] Limpet guns: fixed-direction, rhythmic bursts with a warning glow, staggered pairs, asleep until you're near (5 in The Throat; turrets cut to 2)
 - [x] 5: Wall turrets (track, telegraph, fire), Orb blocks enemy fire and grinds turrets, beam swallows enemy shots, fuel cells and tractor beam, score
 - [ ] 6: Reactor, countdown, forced-scroll escape
 - [ ] 7: Guardian boss
@@ -66,7 +69,7 @@ src/
     collide.js   segment grid, circle-vs-wall, point-in-polygon
     tether.js    rope constraint (gameplay) + Verlet chain (visual)
   entities/
-    ship.js  orb.js  bullets.js  turret.js  fuelCell.js
+    ship.js  orb.js  bullets.js  turret.js  limpet.js  fuelCell.js
   level/
     loader.js
     levels/01-the-throat.json
@@ -87,7 +90,9 @@ src/
 ```
 
 `turrets` are `{ x, y, nx, ny }`, where `(nx, ny)` is the wall normal pointing into
-the cavern. `fuel` cells are `{ x, y }`.
+the cavern. `limpets` are `{ x, y, nx, ny, offset?, burst?, gap? }`: they fire straight along
+the normal; `offset` (seconds) staggers neighbouring guns, and `burst`/`gap`
+override the defaults in `config.js`. `fuel` cells are `{ x, y }`.
 
 The first wall polygon is the cavern outline (you fly inside it). Any further
 polygons are rocks inside the cavern. `bay` builds the launch bay's two pillars

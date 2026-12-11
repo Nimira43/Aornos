@@ -25,6 +25,8 @@ function bboxOf(polys) {
  *  fumes:  [{ poly, gravityMul, drain }]: toxic zones (heavier gravity, fuel drain)
  *  turrets: [{ x, y, nx, ny }]: wall turrets; (nx, ny) is the wall normal
  *          pointing into the cavern
+ *  limpets: [{ x, y, nx, ny, offset?, burst?, gap? }]: fixed-direction guns
+ *          that fire in a rhythm; offset staggers neighbouring guns
  *  fuel:   [{ x, y }]: fuel cells for the tractor beam
  *  bay:    { x, y, width, depth, wall, top, holdTime }: the launch bay. Two
  *          pillars hang from `top`; the ship is held at (x, y) by mooring beams.
@@ -87,6 +89,7 @@ export function loadLevel(data) {
     grid,
     fumes,
     turrets: data.turrets || [],
+    limpets: data.limpets || [],
     fuel: data.fuel || [],
     bounds: bboxOf(walls),
 

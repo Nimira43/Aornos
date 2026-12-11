@@ -12,6 +12,8 @@ export class Turret {
     this.nx = nx
     this.ny = ny
     this.base = Math.atan2(ny, nx)
+    this.r = 12 // hit radius
+    this.score = 250
     this.reset()
   }
 
@@ -23,6 +25,10 @@ export class Turret {
     this.flash = 0 // white flash when hit
     this.hasTarget = false
     this.lock = 0 // how long it has had you in its sights
+  }
+
+  get shotSpeed() {
+    return CONFIG.enemyShotSpeed
   }
 
   /** Centre of the hit circle, a little out from the wall. */

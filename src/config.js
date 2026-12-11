@@ -43,6 +43,14 @@ export const CONFIG = {
   turretTurn: 2.4, // radians per second
   turretInterval: 1.7, // seconds between shots
   enemyShotSpeed: 230,
+
+  // Limpet guns: fixed direction, fire in a rhythm, sleep until you're near
+  limpetHp: 2,
+  limpetRange: 420,
+  limpetBurst: 3, // shots per burst
+  limpetSpacing: 0.2, // seconds between shots in a burst
+  limpetGap: 2.4, // pause between bursts
+  limpetShotSpeed: 200,
   orbContactDps: 8, // the Orb grinds through turrets it touches
 
   // Tractor beam (Shift: shares the shield key, as in Thrust)

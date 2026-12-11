@@ -7,6 +7,7 @@ import {
   drawBullets,
   drawMooring,
   drawTurrets,
+  drawLimpets,
   drawFuelCells,
   drawTractor,
 } from './actors.js'
@@ -110,6 +111,7 @@ export class Renderer {
     drawCave(ctx, game.level, t)
 
     drawTurrets(ctx, game.turrets, t)
+    drawLimpets(ctx, game.limpets, t)
     drawFuelCells(ctx, game.fuelCells, t)
     if (!actors) return
     drawTractor(ctx, game.ship, game.fuelCells, t)

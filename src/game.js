@@ -5,6 +5,7 @@ import { Ship } from './entities/ship.js'
 import { Orb } from './entities/orb.js'
 import { Bullets } from './entities/bullets.js'
 import { Turret } from './entities/turret.js'
+import { Limpet } from './entities/limpet.js'
 import { FuelCell } from './entities/fuelCell.js'
 import { Tether, ropeConstraint } from './physics/tether.js'
 import { collideCircle } from './physics/collide.js'
@@ -26,6 +27,8 @@ export class Game {
     this.camera = new Camera()
     this.particles = new Particles(1600)
     this.turrets = this.level.turrets.map((t, i) => new Turret(t, i))
+    this.limpets = this.level.limpets.map((l, i) => new Limpet(l, 100 + i))
+    this.enemies = [...this.turrets, ...this.limpets]
     this.fuelCells = this.level.fuel.map((f) => new FuelCell(f))
     this.lives = 3
     this.score = 0
@@ -59,13 +62,14 @@ export class Game {
     this.ship.pinned = this.mooring.active
     this.grace = CONFIG.turretGrace
     for (const t of this.turrets) t.lock = 0
+    for (const l of this.limpets) l.awake = false
   }
 
   newGame() {
     this.lives = 3
     this.score = 0
     // destroyed turrets and collected fuel stay gone between lives, as in Thrust
-    for (const t of this.turrets) t.reset()
+    for (const e of this.enemies) e.reset()
     for (const f of this.fuelCells) f.reset()
     this.resetPositions()
     this.setState('play')
@@ -228,7 +232,14 @@ export class Game {
     w.cooldown -= dt
 
     const canFire = controllable && !this.mooring.active
-    if (canFire && input.fire) {
+    // a tap so quick it began and ended between physics steps still counts
+    const tapped = input.consume('Space') || input.consume('KeyZ')
+    if (canFire && tapped && !input.fire && w.hold === 0) {
+      if (w.cooldown <= 0) {
+        this.fireShot()
+        w.cooldown = CONFIG.fireCooldown
+      }
+    } else if (canFire && input.fire) {
       w.hold += dt
     } else if (w.hold > 0) {
       if (canFire) {
@@ -340,10 +351,10 @@ export class Game {
     const active = this.state === 'play' && !this.mooring.active
     if (active) this.grace = Math.max(0, this.grace - dt)
     const armed = active && this.grace <= 0
-    for (const t of this.turrets) {
+    for (const t of this.enemies) {
       if (!t.update(dt, this.ship, this.level, active, armed)) continue
       const m = t.muzzle()
-      const s = CONFIG.enemyShotSpeed
+      const s = t.shotSpeed
       this.bullets.spawn(m.x, m.y, Math.cos(t.aim) * s, Math.sin(t.aim) * s, {
         kind: 'shot',
         r: 3,
@@ -378,7 +389,7 @@ export class Game {
 
   destroyTurret(t) {
     t.dead = true
-    this.score += 250
+    this.score += t.score
     const colours = ['#ff5a4a', '#ff3020', '#ffffff', '#8fa5ae', '#bff6ff']
     for (let i = 0; i < 70; i++) {
       const a = t.base + (Math.random() - 0.5) * 2.6
@@ -428,10 +439,10 @@ export class Game {
         continue
       }
 
-      // player fire vs turrets
-      for (const t of this.turrets) {
+      // player fire vs turrets and limpets
+      for (const t of this.enemies) {
         if (t.dead || b.hits.includes(t.id)) continue
-        if (Math.hypot(b.x - t.cx, b.y - t.cy) > 12 + b.r) continue
+        if (Math.hypot(b.x - t.cx, b.y - t.cy) > t.r + b.r) continue
         this.damageTurret(t, b.damage)
         this.sparks(
           b.x,
@@ -463,17 +474,17 @@ export class Game {
 
     // flying into a turret is as fatal as flying into rock
     if (ship.alive) {
-      for (const t of this.turrets) {
+      for (const t of this.enemies) {
         if (t.dead) continue
         const dx = ship.x - t.cx
         const dy = ship.y - t.cy
         const d = Math.hypot(dx, dy)
-        if (d >= 12 + CONFIG.shipRadius) continue
+        if (d >= t.r + CONFIG.shipRadius) continue
         if (!ship.shield) {
           this.killShip()
           return
         }
-        const push = 12 + CONFIG.shipRadius - d
+        const push = t.r + CONFIG.shipRadius - d
         ship.x += (dx / d) * push
         ship.y += (dy / d) * push
         const vn = (ship.vx * dx + ship.vy * dy) / d
@@ -522,12 +533,12 @@ export class Game {
   /** The Orb damages any turret it's pressed against. */
   orbGrind(dt) {
     const { orb } = this
-    for (const t of this.turrets) {
+    for (const t of this.enemies) {
       if (t.dead) continue
       const dx = orb.x - t.cx
       const dy = orb.y - t.cy
       const d = Math.hypot(dx, dy)
-      const min = 12 + CONFIG.orbRadius
+      const min = t.r + CONFIG.orbRadius
       if (d >= min) continue
       const push = min - d
       orb.x += (dx / d) * push

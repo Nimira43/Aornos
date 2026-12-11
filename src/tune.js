@@ -22,6 +22,9 @@ const DEFS = [
   ['turretGrace', 0, 10, 0.5],
   ['turretLockTime', 0, 3, 0.1],
   ['shieldHit', 5, 100, 5],
+  ['limpetGap', 0.6, 5, 0.1],
+  ['limpetShotSpeed', 80, 400, 10],
+  ['limpetRange', 150, 800, 10],
   ['enemyShotSpeed', 80, 500, 10],
   ['tractorRange', 40, 200, 5],
 ]

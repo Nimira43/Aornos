@@ -13,7 +13,7 @@ function glowText(ctx, text, x, y, color, blur = 8) {
 }
 
 export function drawHud(ctx, game, w, h) {
-  const { ship, orb, level } = game
+  const { ship, level } = game
   const t = game.time
   ctx.save()
   ctx.textBaseline = 'top'
@@ -84,27 +84,15 @@ export function drawHud(ctx, game, w, h) {
     ctx.stroke()
   }
 
-  // Orb + gravity
+  // Gravity + score
   ctx.textAlign = 'right'
-  const orbLabel = {
-    attached: 'TETHERED',
-    free: 'FREE',
-    recalling: 'RECALLING',
-  }[orb.state]
-  glowText(
-    ctx,
-    `ORB  ${orbLabel}`,
-    w - 20,
-    18,
-    orb.state === 'recalling' ? '#ffffff' : '#7fe8ff',
-  )
   const g = game.gravity * level.gravityMulAt(ship.x, ship.y)
-  glowText(ctx, `G  ${g.toFixed(0)}`, w - 20, 40, '#7fe8ff')
+  glowText(ctx, `G  ${g.toFixed(0)}`, w - 20, 18, '#7fe8ff')
   glowText(
     ctx,
     `SCORE  ${String(game.score).padStart(6, '0')}`,
     w - 20,
-    62,
+    40,
     '#7fe8ff',
   )
 
@@ -128,6 +116,27 @@ export function drawHud(ctx, game, w, h) {
     ctx.textBaseline = 'top'
   }
 
+  // Reactor: weak hits don't do it
+  if (game.reactor?.hint > 0 && Math.floor(t * 4) % 2 === 0) {
+    ctx.font = `28px ${WARN}`
+    glowText(ctx, 'FULL CHARGE REQUIRED', w / 2, h - 90, '#ffffff', 12)
+  }
+
+  // Escape countdown + a chevron pointing home to the bay
+  const c = game.collapse
+  if (c.active && game.state === 'play') {
+    const secs = Math.ceil(c.time)
+    const urgent = c.time < 10
+    ctx.font = `30px ${WARN}`
+    glowText(ctx, 'CORE BREACH  -  RETURN TO THE BAY', w / 2, 52, '#7fe8ff', 12)
+    ctx.font = `56px ${WARN}`
+    const col = urgent && Math.floor(t * 6) % 2 ? '#ffffff' : '#7fe8ff'
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0')
+    const ss = String(secs % 60).padStart(2, '0')
+    glowText(ctx, `${mm}:${ss}`, w / 2, 80, col, 16)
+    drawBayPointer(ctx, game, w, h, t)
+  }
+
   // Fumes warning
   if (
     ship.alive &&
@@ -135,7 +144,14 @@ export function drawHud(ctx, game, w, h) {
     Math.floor(t * 3) % 2 === 0
   ) {
     ctx.font = `30px ${WARN}`
-    glowText(ctx, '! TOXIC FUMES !', w / 2, 52, '#6dff8a', 12)
+    glowText(
+      ctx,
+      '! TOXIC FUMES !',
+      w / 2,
+      game.collapse.active ? 140 : 52,
+      '#6dff8a',
+      12,
+    )
   }
 
   // Controls hint
@@ -143,7 +159,7 @@ export function drawHud(ctx, game, w, h) {
   ctx.globalAlpha = 0.45
   ctx.fillStyle = '#9eefff'
   ctx.fillText(
-    '← → ROTATE   ↑ THRUST   SHIFT DEFLECTOR/TRACTOR   SPACE FIRE (HOLD: BEAM)   X ORB   R RESET   P PAUSE   ` TUNE',
+    '← → ROTATE   ↑ THRUST   SHIFT DEFLECTOR/TRACTOR   SPACE FIRE (HOLD: BEAM)   R RESET   P PAUSE   ` TUNE',
     w / 2,
     h - 26,
   )
@@ -161,10 +177,110 @@ export function drawHud(ctx, game, w, h) {
       ctx.font = `28px ${WARN}`
       glowText(ctx, 'PRESS SPACE', w / 2, h / 2 + 25, '#5fe8ff', 10)
     }
+  } else if (game.state === 'complete') {
+    drawComplete(ctx, game, w, h, t)
   } else if (game.state === 'paused') {
     ctx.font = `64px ${WARN}`
     glowText(ctx, 'PAUSED', w / 2, h / 2, '#7fe8ff', 18)
   }
 
+  ctx.restore()
+}
+
+/** When the bay is off-screen during the escape, a chevron at the edge points home. */
+function drawBayPointer(ctx, game, w, h, t) {
+  const bay = game.level.bay
+  if (!bay) return
+  const s = h / CONFIG.viewHeight
+  const cam = game.camera
+  const bx = w / 2 + (bay.x - cam.x) * s
+  const by = h / 2 + (bay.y - cam.y) * s
+  // inset frame: the top margin keeps clear of the countdown banner
+  const left = 60
+  const right = w - 60
+  const top = 150
+  const bottom = h - 60
+  if (bx > left && bx < right && by > top && by < bottom) return
+
+  const cx = w / 2
+  const cy = (top + bottom) / 2
+  const a = Math.atan2(by - cy, bx - cx)
+  // clamp onto that frame
+  const k = Math.min(
+    (right - cx) / Math.abs(Math.cos(a) || 1e-6),
+    (bottom - cy) / Math.abs(Math.sin(a) || 1e-6),
+  )
+  const px = cx + Math.cos(a) * k
+  const py = cy + Math.sin(a) * k
+  const bob = Math.sin(t * 6) * 4
+
+  ctx.save()
+  ctx.translate(px + Math.cos(a) * bob, py + Math.sin(a) * bob)
+  ctx.rotate(a)
+  ctx.strokeStyle = '#7fe8ff'
+  ctx.shadowColor = '#7fe8ff'
+  ctx.shadowBlur = 10
+  ctx.lineWidth = 2.5
+  ctx.beginPath()
+  ctx.moveTo(-8, -12)
+  ctx.lineTo(8, 0)
+  ctx.lineTo(-8, 12)
+  ctx.moveTo(-20, -12)
+  ctx.lineTo(-4, 0)
+  ctx.lineTo(-20, 12)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/** Docked: the cavern cleared, with the score breakdown. */
+function drawComplete(ctx, game, w, h, t) {
+  const r = game.result
+  const fade = Math.min(1, game.stateTime / 1)
+  ctx.save()
+  ctx.globalAlpha = fade * 0.7
+  ctx.fillStyle = '#030405'
+  ctx.fillRect(0, 0, w, h)
+  ctx.globalAlpha = fade
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+
+  ctx.font = `600 52px ${TITLE}`
+  glowText(ctx, 'CAVERN CLEARED', w / 2, h / 2 - 120, '#bff6ff', 24)
+  ctx.font = `600 18px ${TITLE}`
+  glowText(ctx, game.level.name, w / 2, h / 2 - 78, '#9fb8c0', 6)
+
+  if (r) {
+    const rows = [
+      ['REACTOR OVERLOAD', 1000],
+      ['TIME BONUS', r.timeBonus],
+      ['SHIELDS BONUS', r.shieldBonus],
+      ['FUEL BONUS', r.fuelBonus],
+    ]
+    ctx.font = `18px ${MONO}`
+    rows.forEach(([label, v], i) => {
+      const y = h / 2 - 30 + i * 28
+      if (game.stateTime < 0.6 + i * 0.35) return
+      ctx.textAlign = 'left'
+      glowText(ctx, label, w / 2 - 170, y, '#7fe8ff', 6)
+      ctx.textAlign = 'right'
+      glowText(ctx, String(v).padStart(5, ' '), w / 2 + 170, y, '#ffffff', 6)
+    })
+    if (game.stateTime > 2) {
+      ctx.textAlign = 'center'
+      ctx.font = `22px ${MONO}`
+      glowText(
+        ctx,
+        `SCORE  ${String(game.score).padStart(6, '0')}`,
+        w / 2,
+        h / 2 + 100,
+        '#bff6ff',
+        10,
+      )
+      if (Math.floor(t * 2) % 2 === 0) {
+        ctx.font = `30px ${WARN}`
+        glowText(ctx, 'PRESS SPACE', w / 2, h / 2 + 150, '#7fe8ff', 10)
+      }
+    }
+  }
   ctx.restore()
 }

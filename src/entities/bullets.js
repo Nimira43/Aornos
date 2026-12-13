@@ -1,6 +1,6 @@
 import { raycastWalls } from '../physics/collide.js'
 
-// kind: 'shot' (tap fire, ship or Orb) | 'beam' (charged shot)
+// kind: 'shot' (tap fire) | 'beam' (charged shot)
 // enemy: true for turret fire
 export class Bullets {
   constructor(max = 200) {

@@ -20,26 +20,24 @@ npm run dev
 | ← / → (A / D) | Rotate                                                 |
 | ↑ (W)         | Thrust                                                 |
 | Shift         | Shield (burns fuel; bounce off walls instead of dying) |
-| X             | Launch / recall the Orb                                |
 | R             | Reset to spawn                                         |
 | P / Esc       | Pause                                                  |
 | `             | Tuning panel                                           |
 
-## Status: milestones 1–5
+## Status: milestones 1–6
 
 - [x] Ship physics: fixed 120 Hz timestep, gravity, drag, fuel
 - [x] Vector cave levels from JSON, spatial-hash collision, death and respawn
-- [x] Orb on a rope tether, with mass-weighted coupling so its swing drags the ship
-- [x] Orb launch and recall
 - [x] Fumes: heavier gravity and fuel drain
 - [x] Glow rendering, breathing walls, particles, screen shake, title screen
 - [x] Launch bay with mooring beams (a nod to _1985: The Day After_)
-- [x] 4: Tap fire, charge beam with recoil, Orb gun (fires with you, or on its own when launched)
+- [x] 4: Tap fire, charge beam with recoil
 - [x] Shields bar: turret hits drain it (4 hits), the next hit with it empty is fatal; brief invulnerability after each hit
 - [x] Turret grace period after launch, plus lock-on time before a turret's first shot
 - [x] Limpet guns: fixed-direction, rhythmic bursts with a warning glow, staggered pairs, asleep until you're near (5 in The Throat; turrets cut to 2)
-- [x] 5: Wall turrets (track, telegraph, fire), Orb blocks enemy fire and grinds turrets, beam swallows enemy shots, fuel cells and tractor beam, score
-- [ ] 6: Reactor, countdown, forced-scroll escape
+- [x] 5: Wall turrets (track, telegraph, fire), beam swallows enemy shots, fuel cells and tractor beam, score
+- [x] 6: Reactor heart (full-charge beam to overload), rising collapse front with countdown, bay pointer, dock in the bay to clear the cavern, score breakdown
+- [x] Orb and tether removed after play-testing (didn't earn its place)
 - [ ] 7: Guardian boss
 - [ ] 8: Sound and polish
 - [ ] 9: Caverns II–VI
@@ -67,14 +65,13 @@ src/
   input.js
   physics/
     collide.js   segment grid, circle-vs-wall, point-in-polygon
-    tether.js    rope constraint (gameplay) + Verlet chain (visual)
   entities/
-    ship.js  orb.js  bullets.js  turret.js  limpet.js  fuelCell.js
+    ship.js  bullets.js  turret.js  limpet.js  fuelCell.js  reactor.js
   level/
     loader.js
     levels/01-the-throat.json
   render/
-    renderer.js  walls.js  actors.js  particles.js  glow.js  hud.js  title.js
+    renderer.js  walls.js  actors.js  reactor.js  particles.js  glow.js  hud.js  title.js
 ```
 
 ## Level format
@@ -92,7 +89,7 @@ src/
 `turrets` are `{ x, y, nx, ny }`, where `(nx, ny)` is the wall normal pointing into
 the cavern. `limpets` are `{ x, y, nx, ny, offset?, burst?, gap? }`: they fire straight along
 the normal; `offset` (seconds) staggers neighbouring guns, and `burst`/`gap`
-override the defaults in `config.js`. `fuel` cells are `{ x, y }`.
+override the defaults in `config.js`. `fuel` cells are `{ x, y }`. `reactor` is `{ x, y, r }`.
 
 The first wall polygon is the cavern outline (you fly inside it). Any further
 polygons are rocks inside the cavern. `bay` builds the launch bay's two pillars

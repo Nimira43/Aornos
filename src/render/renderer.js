@@ -2,8 +2,6 @@ import { CONFIG } from '../config.js'
 import { drawCave, drawFumes } from './walls.js'
 import {
   drawShip,
-  drawOrb,
-  drawTether,
   drawBullets,
   drawMooring,
   drawTurrets,
@@ -12,6 +10,7 @@ import {
   drawTractor,
 } from './actors.js'
 import { drawHud } from './hud.js'
+import { drawReactor, drawCollapse, drawShockwaves } from './reactor.js'
 import { drawTitle } from './title.js'
 
 export class Renderer {
@@ -110,17 +109,17 @@ export class Renderer {
     drawFumes(ctx, game.level, t)
     drawCave(ctx, game.level, t)
 
+    drawReactor(ctx, game.reactor, t)
     drawTurrets(ctx, game.turrets, t)
     drawLimpets(ctx, game.limpets, t)
     drawFuelCells(ctx, game.fuelCells, t)
     if (!actors) return
     drawTractor(ctx, game.ship, game.fuelCells, t)
-    if (game.ship.alive && game.orb.state === 'attached')
-      drawTether(ctx, game.tether)
     drawMooring(ctx, game, t)
-    drawOrb(ctx, game.orb, t)
     drawBullets(ctx, game.bullets)
     drawShip(ctx, game.ship, t)
     game.particles.draw(ctx)
+    drawShockwaves(ctx, game.shockwaves)
+    drawCollapse(ctx, game.collapse, game.level.bounds, t)
   }
 }

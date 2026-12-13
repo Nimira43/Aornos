@@ -2,12 +2,11 @@ import { CONFIG } from './config.js'
 import { input, NO_INPUT } from './input.js'
 import { loadLevel } from './level/loader.js'
 import { Ship } from './entities/ship.js'
-import { Orb } from './entities/orb.js'
 import { Bullets } from './entities/bullets.js'
 import { Turret } from './entities/turret.js'
 import { Limpet } from './entities/limpet.js'
+import { Reactor, Collapse, Shockwaves } from './entities/reactor.js'
 import { FuelCell } from './entities/fuelCell.js'
-import { Tether, ropeConstraint } from './physics/tether.js'
 import { collideCircle } from './physics/collide.js'
 import { Camera } from './camera.js'
 import { Particles } from './render/particles.js'
@@ -21,14 +20,16 @@ export class Game {
     this.stateTime = 0
     this.level = loadLevel(level1)
     this.ship = new Ship()
-    this.orb = new Orb()
     this.bullets = new Bullets(240)
-    this.tether = new Tether(12)
     this.camera = new Camera()
     this.particles = new Particles(1600)
     this.turrets = this.level.turrets.map((t, i) => new Turret(t, i))
     this.limpets = this.level.limpets.map((l, i) => new Limpet(l, 100 + i))
     this.enemies = [...this.turrets, ...this.limpets]
+    this.reactor = this.level.reactor ? new Reactor(this.level.reactor) : null
+    this.collapse = new Collapse()
+    this.shockwaves = new Shockwaves()
+    this.result = null // score breakdown when the cavern is cleared
     this.fuelCells = this.level.fuel.map((f) => new FuelCell(f))
     this.lives = 3
     this.score = 0
@@ -47,8 +48,6 @@ export class Game {
   resetPositions() {
     const { x, y } = this.level.spawn
     this.ship.reset(x, y)
-    this.orb.reset(x, y + CONFIG.tetherLength)
-    this.tether.reset(x, y, this.orb.x, this.orb.y)
     this.camera.snap(x, y)
     this.bullets.clear()
     this.weapon.hold = 0
@@ -63,6 +62,10 @@ export class Game {
     this.grace = CONFIG.turretGrace
     for (const t of this.turrets) t.lock = 0
     for (const l of this.limpets) l.awake = false
+
+    // dying mid-escape: the core reforms and you try again from the bay
+    this.reactor?.reset()
+    this.collapse.reset()
   }
 
   newGame() {
@@ -114,6 +117,16 @@ export class Game {
         }
         break
 
+      case 'complete':
+        this.stepWorld(dt, false)
+        if (
+          this.stateTime > 2 &&
+          (input.consume('Space') || input.consume('Enter'))
+        ) {
+          this.newGame() // one cavern for now: fly it again
+        }
+        break
+
       case 'gameover':
         this.stepWorld(dt, false)
         if (
@@ -126,11 +139,12 @@ export class Game {
     }
 
     this.particles.update(dt)
+    this.shockwaves.update(dt)
     this.camera.update(dt, this.ship)
   }
 
   stepWorld(dt, controllable) {
-    const { ship, orb, level } = this
+    const { ship, level } = this
     const g = this.gravity
 
     if (ship.alive) {
@@ -139,59 +153,49 @@ export class Game {
       } else {
         ship.update(dt, controllable ? input : NO_INPUT, level, g)
         if (ship.thrusting) this.emitThrust()
-        if (controllable && input.consume('KeyX')) orb.toggle(ship)
       }
       this.updateWeapons(dt, controllable)
     }
 
-    orb.update(dt, level, g, ship)
-    if (orb.justAttached) this.tether.reset(ship.x, ship.y, orb.x, orb.y)
-    this.updateOrbGun(dt)
-
-    if (ship.alive && orb.state === 'attached') {
-      for (let i = 0; i < 2; i++) ropeConstraint(ship, orb, CONFIG.tetherLength)
-    }
     if (ship.pinned) this.holdShip()
 
-    this.collideOrb()
     if (ship.alive) this.collideShip()
 
     this.updateTurrets(dt)
+    this.updateEscape(dt)
     this.updateFuel(dt)
     this.bullets.update(dt, level, (b, hit) => this.bulletHitWall(b, hit))
     this.resolveBullets()
-    this.orbGrind(dt)
-
-    if (ship.alive && orb.state === 'attached') {
-      this.tether.update(
-        dt,
-        ship.x,
-        ship.y,
-        orb.x,
-        orb.y,
-        CONFIG.tetherLength,
-        g,
-      )
-    }
   }
 
   // ---------------------------------------------------------------- mooring
 
-  holdShip() {
+  holdShip(dt = 0) {
     const { ship } = this
-    ship.x = this.level.spawn.x
-    ship.y = this.level.spawn.y
+    const { x, y } = this.level.spawn
     ship.vx = 0
     ship.vy = 0
-    ship.angle = -Math.PI / 2
     ship.thrusting = false
+    if (this.state === 'complete') {
+      // docking: the beams draw the ship smoothly into the bay
+      const k = 1 - Math.exp(-4 * dt)
+      ship.x += (x - ship.x) * k
+      ship.y += (y - ship.y) * k
+      let da = -Math.PI / 2 - ship.angle
+      da = Math.atan2(Math.sin(da), Math.cos(da))
+      ship.angle += da * k
+      return
+    }
+    ship.x = x
+    ship.y = y
+    ship.angle = -Math.PI / 2
   }
 
   updateMooring(dt) {
     const m = this.mooring
     m.timer += dt
-    this.holdShip()
-    if (m.timer >= m.hold) this.releaseMooring()
+    this.holdShip(dt)
+    if (m.timer >= m.hold && this.state === 'play') this.releaseMooring()
   }
 
   releaseMooring() {
@@ -272,7 +276,7 @@ export class Game {
   }
 
   fireShot() {
-    const { ship, orb } = this
+    const { ship } = this
     const n = this.nose()
     const s = CONFIG.shotSpeed
     this.bullets.spawn(n.x, n.y, ship.vx + n.cx * s, ship.vy + n.cy * s, {
@@ -282,16 +286,6 @@ export class Game {
       life: 1.1,
     })
     this.muzzle(n.x, n.y, n.cx, n.cy, 4)
-
-    // a tethered Orb fires with you, in the direction you're facing
-    if (orb.state === 'attached') {
-      this.bullets.spawn(orb.x, orb.y, orb.vx + n.cx * s, orb.vy + n.cy * s, {
-        kind: 'shot',
-        r: 2,
-        damage: 1,
-        life: 1.1,
-      })
-    }
   }
 
   fireBeam(charge) {
@@ -314,24 +308,6 @@ export class Game {
 
     this.muzzle(n.x, n.y, n.cx, n.cy, 10 + charge * 30)
     this.camera.shake(1.5 + charge * 7)
-  }
-
-  updateOrbGun(dt) {
-    const { orb, ship } = this
-    if (orb.state !== 'free' || !ship.alive) return
-    orb.fireTimer -= dt
-    if (orb.fireTimer > 0) return
-    orb.fireTimer = CONFIG.orbFireInterval
-    const cx = Math.cos(orb.aim)
-    const cy = Math.sin(orb.aim)
-    const s = CONFIG.shotSpeed
-    this.bullets.spawn(
-      orb.x + cx * (CONFIG.orbRadius + 2),
-      orb.y + cy * (CONFIG.orbRadius + 2),
-      orb.vx + cx * s,
-      orb.vy + cy * s,
-      { kind: 'shot', r: 2, damage: 1, life: 1.1 },
-    )
   }
 
   bulletHitWall(b, hit) {
@@ -411,20 +387,13 @@ export class Game {
 
   /** Bullet-vs-entity hits, after bullets have moved. */
   resolveBullets() {
-    const { ship, orb } = this
+    const { ship } = this
     const pool = this.bullets.pool
 
     for (const b of pool) {
       if (!b.alive) continue
 
       if (b.enemy) {
-        // the Orb soaks up enemy fire, R-Type style
-        const od = CONFIG.orbRadius + b.r + 1
-        if (Math.hypot(b.x - orb.x, b.y - orb.y) < od) {
-          b.alive = false
-          this.sparks(b.x, b.y, b.x - orb.x, b.y - orb.y, '#bff6ff', 6)
-          continue
-        }
         if (
           ship.alive &&
           Math.hypot(b.x - ship.x, b.y - ship.y) < CONFIG.shipRadius + b.r
@@ -437,6 +406,22 @@ export class Game {
           }
         }
         continue
+      }
+
+      // player fire vs the reactor heart
+      const re = this.reactor
+      if (re && !re.destroyed) {
+        if (Math.hypot(b.x - re.x, b.y - re.y) < re.r + b.r) {
+          b.alive = false
+          re.flash = 1
+          if (b.kind === 'beam' && b.charge >= 0.98) {
+            this.overload()
+          } else {
+            re.hint = 2.5
+            this.sparks(b.x, b.y, b.x - re.x, b.y - re.y, '#ff7a6a', 6)
+          }
+          continue
+        }
       }
 
       // player fire vs turrets and limpets
@@ -468,6 +453,28 @@ export class Game {
             e.alive = false
             this.sparks(e.x, e.y, e.vx, e.vy, '#bff6ff', 4)
           }
+        }
+      }
+    }
+
+    // the heart is solid: touching it is like touching rock
+    const re = this.reactor
+    if (ship.alive && re && !re.destroyed) {
+      const dx = ship.x - re.x
+      const dy = ship.y - re.y
+      const d = Math.hypot(dx, dy)
+      if (d < re.r + CONFIG.shipRadius) {
+        if (!ship.shield) {
+          this.killShip()
+          return
+        }
+        const push = re.r + CONFIG.shipRadius - d
+        ship.x += (dx / d) * push
+        ship.y += (dy / d) * push
+        const vn = (ship.vx * dx + ship.vy * dy) / d
+        if (vn < 0) {
+          ship.vx -= (1 + CONFIG.restitution) * vn * (dx / d)
+          ship.vy -= (1 + CONFIG.restitution) * vn * (dy / d)
         }
       }
     }
@@ -530,32 +537,6 @@ export class Game {
     this.camera.shake(ship.shields <= 0 ? 7 : 4)
   }
 
-  /** The Orb damages any turret it's pressed against. */
-  orbGrind(dt) {
-    const { orb } = this
-    for (const t of this.enemies) {
-      if (t.dead) continue
-      const dx = orb.x - t.cx
-      const dy = orb.y - t.cy
-      const d = Math.hypot(dx, dy)
-      const min = t.r + CONFIG.orbRadius
-      if (d >= min) continue
-      const push = min - d
-      orb.x += (dx / d) * push
-      orb.y += (dy / d) * push
-      this.damageTurret(t, CONFIG.orbContactDps * dt)
-      if (Math.random() < 0.3)
-        this.sparks(
-          orb.x - (dx / d) * CONFIG.orbRadius,
-          orb.y - (dy / d) * CONFIG.orbRadius,
-          dx,
-          dy,
-          '#ff7a6a',
-          2,
-        )
-    }
-  }
-
   // ------------------------------------------------------------------- fuel
 
   updateFuel(dt) {
@@ -615,42 +596,119 @@ export class Game {
     }
   }
 
-  collideOrb() {
-    const { orb, level } = this
-    for (let k = 0; k < 2; k++) {
-      const hit = collideCircle(level.grid, orb.x, orb.y, CONFIG.orbRadius)
-      if (!hit) return
+  // ---------------------------------------------------- reactor + escape
 
-      orb.x += hit.nx * hit.depth
-      orb.y += hit.ny * hit.depth
-      const vn = orb.vx * hit.nx + orb.vy * hit.ny
-      if (vn < 0) {
-        // split into normal + tangential, bounce the first, rub the second
-        const tx = orb.vx - vn * hit.nx
-        const ty = orb.vy - vn * hit.ny
-        orb.vx = tx * CONFIG.orbFriction - vn * CONFIG.orbRestitution * hit.nx
-        orb.vy = ty * CONFIG.orbFriction - vn * CONFIG.orbRestitution * hit.ny
-        if (-vn > 80) {
-          this.sparks(
-            orb.x - hit.nx * CONFIG.orbRadius,
-            orb.y - hit.ny * CONFIG.orbRadius,
-            hit.nx,
-            hit.ny,
-            '#bff6ff',
-          )
-        }
-      }
+  overload() {
+    const re = this.reactor
+    re.destroyed = true
+    re.hint = 0
+    this.score += 1000
+
+    const colours = [
+      '#ffffff',
+      '#ffd8d0',
+      '#ff5a4a',
+      '#ff3020',
+      '#8fa5ae',
+      '#bff6ff',
+    ]
+    for (let i = 0; i < 260; i++) {
+      const a = Math.random() * Math.PI * 2
+      const v = 60 + Math.random() * 380
+      this.particles.spawn(
+        re.x + Math.cos(a) * re.r * 0.5,
+        re.y + Math.sin(a) * re.r * 0.5,
+        Math.cos(a) * v,
+        Math.sin(a) * v,
+        0.6 + Math.random() * 1.4,
+        colours[(Math.random() * colours.length) | 0],
+        1.5 + Math.random() * 2.5,
+        this.gravity * 0.4,
+        0.9,
+      )
+    }
+    this.shockwaves.add(re.x, re.y, 420, 1.1, '#ffffff')
+    this.shockwaves.add(re.x, re.y, 260, 0.8, '#ff5a4a')
+    this.camera.shake(22)
+
+    // the collapse starts below the heart and reaches the bay roof at zero
+    const bay = this.level.bay
+    const endY = bay ? bay.top : this.level.bounds.minY
+    this.collapse.start(re.y + 240, endY, CONFIG.escapeTime)
+  }
+
+  updateEscape(dt) {
+    this.reactor?.update(dt)
+    const c = this.collapse
+    if (!c.active) return
+    c.update(dt)
+    const { ship } = this
+
+    // the cavern shakes and sheds debris the whole way up
+    this.camera.shake(1.2 + (1 - c.time / c.total) * 1.8)
+    if (Math.random() < 0.5) {
+      const x = this.camera.x + (Math.random() - 0.5) * 1400
+      const y = this.camera.y - 420
+      this.particles.spawn(
+        x,
+        y,
+        (Math.random() - 0.5) * 20,
+        40 + Math.random() * 60,
+        2.5,
+        Math.random() < 0.7 ? '#8fa5ae' : '#ff7a6a',
+        1.5 + Math.random() * 2,
+        this.gravity * 1.5,
+        0,
+      )
+    }
+
+    if (!ship.alive || this.state !== 'play') return
+
+    // caught by the front, or out of time
+    if (ship.y + CONFIG.shipRadius > c.y || c.time <= 0) {
+      this.killShip()
+      return
+    }
+
+    // back inside the bay, slowly enough: the beams take you
+    const bay = this.level.bay
+    if (bay && !this.mooring.active) {
+      const inside =
+        Math.abs(ship.x - bay.x) < bay.half - 4 &&
+        ship.y < bay.y + 60 &&
+        ship.y > bay.top
+      if (inside && Math.hypot(ship.vx, ship.vy) < CONFIG.dockSpeed) this.dock()
     }
   }
 
+  dock() {
+    const { ship } = this
+    const c = this.collapse
+    c.active = false
+    this.mooring.active = true
+    this.mooring.timer = 0
+    this.mooring.hold = Infinity
+    ship.pinned = true
+    ship.thrusting = false
+    ship.charge = 0
+    this.weapon.hold = 0
+
+    const timeBonus = Math.ceil(c.time) * 50
+    const shieldBonus = Math.round(ship.shields) * 10
+    const fuelBonus = Math.round(ship.fuel)
+    this.result = { timeBonus, shieldBonus, fuelBonus, before: this.score }
+    this.score += timeBonus + shieldBonus + fuelBonus
+    this.camera.shake(3)
+    this.setState('complete')
+  }
+
   killShip() {
-    const { ship, orb } = this
+    const { ship } = this
     ship.alive = false
     ship.thrusting = false
     ship.shield = false
     ship.charge = 0
     this.weapon.hold = 0
-    if (orb.state !== 'free') orb.state = 'free' // the Orb drops away on its own
 
     const colours = ['#bff6ff', '#5fe8ff', '#ffffff', '#ffb347', '#ff6a2a']
     for (let i = 0; i < 110; i++) {

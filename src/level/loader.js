@@ -28,6 +28,7 @@ function bboxOf(polys) {
  *  limpets: [{ x, y, nx, ny, offset?, burst?, gap? }]: fixed-direction guns
  *          that fire in a rhythm; offset staggers neighbouring guns
  *  fuel:   [{ x, y }]: fuel cells for the tractor beam
+ *  reactor: { x, y, r }: the heart you overload with a full-charge beam
  *  bay:    { x, y, width, depth, wall, top, holdTime }: the launch bay. Two
  *          pillars hang from `top`; the ship is held at (x, y) by mooring beams.
  */
@@ -53,6 +54,8 @@ function buildBay(b) {
   const bay = {
     x: b.x,
     y: b.y,
+    top,
+    half,
     holdTime: b.holdTime ?? 1.8,
     // beam emitters: left pillar, right pillar, ceiling
     emitters: [
@@ -90,6 +93,7 @@ export function loadLevel(data) {
     fumes,
     turrets: data.turrets || [],
     limpets: data.limpets || [],
+    reactor: data.reactor || null,
     fuel: data.fuel || [],
     bounds: bboxOf(walls),
 

@@ -63,48 +63,6 @@ export function drawShip(ctx, ship, t) {
   }
 }
 
-export function drawOrb(ctx, orb, t) {
-  const r = CONFIG.orbRadius
-
-  const core = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r)
-  const pulse = 0.6 + 0.4 * Math.sin(t * 4)
-  core.addColorStop(0, `rgba(230, 255, 255, ${0.9 * pulse})`)
-  core.addColorStop(0.5, 'rgba(95, 232, 255, 0.35)')
-  core.addColorStop(1, 'rgba(95, 232, 255, 0)')
-  ctx.save()
-  ctx.globalCompositeOperation = 'lighter'
-  ctx.fillStyle = core
-  ctx.beginPath()
-  ctx.arc(orb.x, orb.y, r, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-
-  const ring = new Path2D()
-  ring.arc(orb.x, orb.y, r, 0, Math.PI * 2)
-  glowStroke(ctx, ring, '#5fe8ff', 1.3)
-
-  // three rotating claws
-  const claws = new Path2D()
-  for (let i = 0; i < 3; i++) {
-    const a = orb.spin + (i * Math.PI * 2) / 3
-    claws.moveTo(
-      orb.x + Math.cos(a - 0.35) * (r + 3),
-      orb.y + Math.sin(a - 0.35) * (r + 3),
-    )
-    claws.arc(orb.x, orb.y, r + 3, a - 0.35, a + 0.35)
-  }
-  const colour = orb.state === 'recalling' ? '#ffffff' : '#bff6ff'
-  glowStroke(ctx, claws, colour, 1.2, 0.8)
-}
-
-export function drawTether(ctx, tether) {
-  const path = new Path2D()
-  tether.pts.forEach((p, i) =>
-    i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y),
-  )
-  glowStroke(ctx, path, '#6fc8ff', 0.9, 0.8)
-}
-
 export function drawBullets(ctx, bullets) {
   for (const b of bullets.pool) {
     if (!b.alive) continue

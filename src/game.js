@@ -6,6 +6,7 @@ import { Bullets } from './entities/bullets.js'
 import { Turret } from './entities/turret.js'
 import { Limpet } from './entities/limpet.js'
 import { Reactor, Collapse, Shockwaves } from './entities/reactor.js'
+import { Guardian } from './entities/guardian.js'
 import { FuelCell } from './entities/fuelCell.js'
 import { collideCircle } from './physics/collide.js'
 import { Camera } from './camera.js'
@@ -27,6 +28,10 @@ export class Game {
     this.limpets = this.level.limpets.map((l, i) => new Limpet(l, 100 + i))
     this.enemies = [...this.turrets, ...this.limpets]
     this.reactor = this.level.reactor ? new Reactor(this.level.reactor) : null
+    this.guardian = this.level.guardian
+      ? new Guardian(this.level.guardian)
+      : null
+    this.banner = { text: '', sub: '', t: 0 } // big centred announcements
     this.collapse = new Collapse()
     this.shockwaves = new Shockwaves()
     this.result = null // score breakdown when the cavern is cleared
@@ -66,6 +71,8 @@ export class Game {
     // dying mid-escape: the core reforms and you try again from the bay
     this.reactor?.reset()
     this.collapse.reset()
+    this.guardian?.sleep() // it settles back to sleep, but keeps its wounds
+    this.banner.t = 0
   }
 
   newGame() {
@@ -73,6 +80,7 @@ export class Game {
     this.score = 0
     // destroyed turrets and collected fuel stay gone between lives, as in Thrust
     for (const e of this.enemies) e.reset()
+    this.guardian?.reset()
     for (const f of this.fuelCells) f.reset()
     this.resetPositions()
     this.setState('play')
@@ -140,6 +148,7 @@ export class Game {
 
     this.particles.update(dt)
     this.shockwaves.update(dt)
+    this.banner.t = Math.max(0, this.banner.t - dt)
     this.camera.update(dt, this.ship)
   }
 
@@ -162,6 +171,7 @@ export class Game {
     if (ship.alive) this.collideShip()
 
     this.updateTurrets(dt)
+    this.updateGuardian(dt)
     this.updateEscape(dt)
     this.updateFuel(dt)
     this.bullets.update(dt, level, (b, hit) => this.bulletHitWall(b, hit))
@@ -408,16 +418,29 @@ export class Game {
         continue
       }
 
+      // player fire vs the guardian
+      if (this.hitGuardian(b)) continue
+
       // player fire vs the reactor heart
       const re = this.reactor
       if (re && !re.destroyed) {
-        if (Math.hypot(b.x - re.x, b.y - re.y) < re.r + b.r) {
+        const warded = this.guardian && !this.guardian.dead
+        const reach = warded ? re.r * 2 : re.r
+        if (Math.hypot(b.x - re.x, b.y - re.y) < reach + b.r) {
           b.alive = false
           re.flash = 1
-          if (b.kind === 'beam' && b.charge >= 0.98) {
+          if (warded) {
+            re.hint = 2.5
+            re.hintText = 'THE LAMASSU WARDS THE HEART'
+            this.sparks(b.x, b.y, b.x - re.x, b.y - re.y, '#bff6ff', 8)
+          } else if (b.hits.includes(999)) {
+            // spent on the guardian: it can't also overload the heart
+            this.sparks(b.x, b.y, b.x - re.x, b.y - re.y, '#bff6ff', 8)
+          } else if (b.kind === 'beam' && b.charge >= 0.98) {
             this.overload()
           } else {
             re.hint = 2.5
+            re.hintText = 'FULL CHARGE REQUIRED'
             this.sparks(b.x, b.y, b.x - re.x, b.y - re.y, '#ff7a6a', 6)
           }
           continue
@@ -471,6 +494,28 @@ export class Game {
         const push = re.r + CONFIG.shipRadius - d
         ship.x += (dx / d) * push
         ship.y += (dy / d) * push
+        const vn = (ship.vx * dx + ship.vy * dy) / d
+        if (vn < 0) {
+          ship.vx -= (1 + CONFIG.restitution) * vn * (dx / d)
+          ship.vy -= (1 + CONFIG.restitution) * vn * (dy / d)
+        }
+      }
+    }
+
+    // the guardian's body is as deadly as rock
+    const gd = this.guardian
+    if (ship.alive && gd && !gd.dead) {
+      const dx = ship.x - gd.x
+      const dy = ship.y - gd.y
+      const d = Math.hypot(dx, dy) || 1
+      const min = gd.ringR + 6 + CONFIG.shipRadius
+      if (d < min) {
+        if (!ship.shield) {
+          this.killShip()
+          return
+        }
+        ship.x += (dx / d) * (min - d)
+        ship.y += (dy / d) * (min - d)
         const vn = (ship.vx * dx + ship.vy * dy) / d
         if (vn < 0) {
           ship.vx -= (1 + CONFIG.restitution) * vn * (dx / d)
@@ -594,6 +639,107 @@ export class Game {
         }
       }
     }
+  }
+
+  // --------------------------------------------------------------- guardian
+
+  showBanner(text, sub = '', time = 3) {
+    this.banner.text = text
+    this.banner.sub = sub
+    this.banner.t = time
+    this.banner.max = time
+  }
+
+  updateGuardian(dt) {
+    const gd = this.guardian
+    if (!gd) return
+    const armed =
+      this.state === 'play' && !this.mooring.active && this.grace <= 0
+    const s = CONFIG.guardianShotSpeed
+    const ev = gd.update(dt, this.ship, armed, (a) => {
+      const r = gd.ringR + 8
+      this.bullets.spawn(
+        gd.x + Math.cos(a) * r,
+        gd.y + Math.sin(a) * r,
+        Math.cos(a) * s,
+        Math.sin(a) * s,
+        { kind: 'shot', r: 3.5, damage: 1, life: 4, enemy: true },
+      )
+    })
+    if (ev === 'wake') {
+      this.showBanner('THE LAMASSU WAKES', 'find the gaps in its armour')
+      this.shockwaves.add(gd.x, gd.y, 140, 0.7, '#ff5a4a')
+      this.camera.shake(5)
+    }
+  }
+
+  /** Returns true if the bullet was stopped by the guardian. */
+  hitGuardian(b) {
+    const gd = this.guardian
+    if (!gd || gd.dead) return false
+    const dx = b.x - gd.x
+    const dy = b.y - gd.y
+    const d = Math.hypot(dx, dy)
+
+    // the core: the only place it can be hurt
+    if (d < gd.coreR + b.r) {
+      if (b.hits.includes(gd.id)) return false
+      gd.hp -= b.damage
+      gd.flash = 1
+      if (!gd.awake) {
+        gd.awake = true
+        gd.wakeT = 0
+        this.showBanner('THE LAMASSU WAKES', 'find the gaps in its armour')
+      }
+      this.sparks(b.x, b.y, -b.vx, -b.vy, '#ffffff', b.kind === 'beam' ? 18 : 6)
+      if (gd.hp <= 0) this.destroyGuardian()
+      if (b.pierce) {
+        b.hits.push(gd.id)
+        return false
+      }
+      b.alive = false
+      return true
+    }
+
+    // the armour ring: tap shots glance off the plates, beams punch through
+    if (Math.abs(d - gd.ringR) < 5 + b.r && b.kind !== 'beam') {
+      if (gd.plateAt(Math.atan2(dy, dx))) {
+        b.alive = false
+        this.sparks(b.x, b.y, dx, dy, '#8fa5ae', 4)
+        return true
+      }
+    }
+    return false
+  }
+
+  destroyGuardian() {
+    const gd = this.guardian
+    gd.dead = true
+    this.score += 2500
+    const colours = ['#ffffff', '#ff5a4a', '#ff3020', '#8fa5ae', '#bff6ff']
+    for (let i = 0; i < 220; i++) {
+      const a = Math.random() * Math.PI * 2
+      const v = 50 + Math.random() * 320
+      this.particles.spawn(
+        gd.x,
+        gd.y,
+        Math.cos(a) * v,
+        Math.sin(a) * v,
+        0.6 + Math.random() * 1.2,
+        colours[(Math.random() * colours.length) | 0],
+        1.5 + Math.random() * 2.5,
+        this.gravity * 0.5,
+        0.9,
+      )
+    }
+    this.shockwaves.add(gd.x, gd.y, 320, 1, '#ffffff')
+    const re = this.reactor
+    if (re) this.shockwaves.add(re.x, re.y, 120, 0.8, '#bff6ff')
+    this.camera.shake(16)
+    this.showBanner(
+      'THE WARD IS BROKEN',
+      'overload the heart with a full charge',
+    )
   }
 
   // ---------------------------------------------------- reactor + escape

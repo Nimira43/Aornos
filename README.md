@@ -24,7 +24,7 @@ npm run dev
 | P / Esc       | Pause                                                  |
 | `             | Tuning panel                                           |
 
-## Status: milestones 1–6
+## Status: milestones 1–7
 
 - [x] Ship physics: fixed 120 Hz timestep, gravity, drag, fuel
 - [x] Vector cave levels from JSON, spatial-hash collision, death and respawn
@@ -38,7 +38,7 @@ npm run dev
 - [x] 5: Wall turrets (track, telegraph, fire), beam swallows enemy shots, fuel cells and tractor beam, score
 - [x] 6: Reactor heart (full-charge beam to overload), rising collapse front with countdown, bay pointer, dock in the bay to clear the cavern, score breakdown
 - [x] Orb and tether removed after play-testing (didn't earn its place)
-- [ ] 7: Guardian boss
+- [x] 7: The Lamassu guardian: wards the reactor, rotating armour ring with gaps (tap shots blocked, beams pierce), telegraphed fans then spirals below half health, wake/ward banners, health bar
 - [ ] 8: Sound and polish
 - [ ] 9: Caverns II–VI
 
@@ -66,12 +66,12 @@ src/
   physics/
     collide.js   segment grid, circle-vs-wall, point-in-polygon
   entities/
-    ship.js  bullets.js  turret.js  limpet.js  fuelCell.js  reactor.js
+    ship.js  bullets.js  turret.js  limpet.js  fuelCell.js  reactor.js  guardian.js
   level/
     loader.js
     levels/01-the-throat.json
   render/
-    renderer.js  walls.js  actors.js  reactor.js  particles.js  glow.js  hud.js  title.js
+    renderer.js  walls.js  actors.js  reactor.js  guardian.js  particles.js  glow.js  hud.js  title.js
 ```
 
 ## Level format
@@ -89,7 +89,7 @@ src/
 `turrets` are `{ x, y, nx, ny }`, where `(nx, ny)` is the wall normal pointing into
 the cavern. `limpets` are `{ x, y, nx, ny, offset?, burst?, gap? }`: they fire straight along
 the normal; `offset` (seconds) staggers neighbouring guns, and `burst`/`gap`
-override the defaults in `config.js`. `fuel` cells are `{ x, y }`. `reactor` is `{ x, y, r }`.
+override the defaults in `config.js`. `fuel` cells are `{ x, y }`. `reactor` is `{ x, y, r }`. `guardian` is `{ x, y }`; while it lives, the reactor is warded.
 
 The first wall polygon is the cavern outline (you fly inside it). Any further
 polygons are rocks inside the cavern. `bay` builds the launch bay's two pillars

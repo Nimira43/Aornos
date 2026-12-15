@@ -20,6 +20,8 @@ const DEFS = [
   ['limpetShotSpeed', 80, 400, 10],
   ['limpetRange', 150, 800, 10],
   ['escapeTime', 15, 120, 1],
+  ['guardianShotSpeed', 80, 400, 10],
+  ['guardianWake', 200, 900, 10],
   ['enemyShotSpeed', 80, 500, 10],
   ['tractorRange', 40, 200, 5],
 ]

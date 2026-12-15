@@ -11,6 +11,7 @@ import {
 } from './actors.js'
 import { drawHud } from './hud.js'
 import { drawReactor, drawCollapse, drawShockwaves } from './reactor.js'
+import { drawGuardian, drawWard } from './guardian.js'
 import { drawTitle } from './title.js'
 
 export class Renderer {
@@ -110,6 +111,15 @@ export class Renderer {
     drawCave(ctx, game.level, t)
 
     drawReactor(ctx, game.reactor, t)
+    if (
+      game.reactor &&
+      !game.reactor.destroyed &&
+      game.guardian &&
+      !game.guardian.dead
+    ) {
+      drawWard(ctx, game.reactor, t)
+    }
+    drawGuardian(ctx, game.guardian, t)
     drawTurrets(ctx, game.turrets, t)
     drawLimpets(ctx, game.limpets, t)
     drawFuelCells(ctx, game.fuelCells, t)

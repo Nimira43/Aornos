@@ -119,7 +119,50 @@ export function drawHud(ctx, game, w, h) {
   // Reactor: weak hits don't do it
   if (game.reactor?.hint > 0 && Math.floor(t * 4) % 2 === 0) {
     ctx.font = `28px ${WARN}`
-    glowText(ctx, 'FULL CHARGE REQUIRED', w / 2, h - 90, '#ffffff', 12)
+    glowText(
+      ctx,
+      game.reactor.hintText || 'FULL CHARGE REQUIRED',
+      w / 2,
+      h - 90,
+      '#ffffff',
+      12,
+    )
+  }
+
+  // Guardian health
+  const gd = game.guardian
+  if (gd && gd.awake && !gd.dead && game.state === 'play') {
+    const bw = 320
+    const bx = w / 2 - bw / 2
+    ctx.textAlign = 'center'
+    ctx.font = `600 15px ${TITLE}`
+    glowText(ctx, 'THE LAMASSU', w / 2, 44, '#9fb8c0', 6)
+    ctx.strokeStyle = 'rgba(255, 90, 74, 0.7)'
+    ctx.lineWidth = 1
+    ctx.strokeRect(bx + 0.5, 66.5, bw, 8)
+    ctx.fillStyle = gd.flash > 0 ? '#ffffff' : '#ff5a4a'
+    ctx.fillRect(bx + 2, 68, (bw - 3) * Math.max(0, gd.hp / gd.hpMax), 5)
+    // the halfway mark, where it turns angrier
+    ctx.fillStyle = '#030405'
+    ctx.fillRect(bx + bw / 2, 68, 2, 5)
+  }
+
+  // Banner: big announcements (the guardian waking, the ward breaking)
+  const bn = game.banner
+  if (bn.t > 0 && game.state === 'play') {
+    const k = Math.min(1, bn.t / 0.6, (bn.max - bn.t) / 0.3)
+    ctx.save()
+    ctx.globalAlpha = Math.max(0, k)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `600 40px ${TITLE}`
+    glowText(ctx, bn.text, w / 2, h * 0.3, '#bff6ff', 22)
+    if (bn.sub) {
+      ctx.font = `16px ${MONO}`
+      glowText(ctx, bn.sub.toUpperCase(), w / 2, h * 0.3 + 38, '#9fb8c0', 6)
+    }
+    ctx.restore()
+    ctx.textBaseline = 'top'
   }
 
   // Escape countdown + a chevron pointing home to the bay

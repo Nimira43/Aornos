@@ -44,6 +44,11 @@ export const CONFIG = {
   tractorPull: 160,
   fuelCellAmount: 300,
 
+  // Guardian (the Lamassu)
+  guardianHp: 40, // a full beam does 12, a tap shot 1
+  guardianWake: 460, // wakes when you come this close
+  guardianShotSpeed: 170,
+
   // Reactor + escape
   escapeTime: 45, // seconds from overload until the collapse reaches the bay
   dockSpeed: 150, // must be slower than this to dock in the bay

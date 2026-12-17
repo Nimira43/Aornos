@@ -1,3 +1,5 @@
+import { DIFFICULTIES } from '../difficulty.js'
+
 // Title screen. A bird crosses the sky above the lake... and drops.
 
 function drawBird(ctx, w, h, t) {
@@ -72,9 +74,71 @@ export function drawTitle(ctx, game, w, h) {
     ctx.fillStyle = '#e6f7fa'
     ctx.shadowColor = '#e6f7fa'
     ctx.shadowBlur = 10
-    ctx.fillText('PRESS SPACE', w / 2, h * 0.72)
+    ctx.fillText('PRESS SPACE', w / 2, h * 0.86)
   }
   ctx.restore()
 
+  drawDifficulty(ctx, game, w, h, t)
   drawBird(ctx, w, h, t)
+}
+
+/** ←  NORMAL  →  with a preview of the shields bar it gives you. */
+function drawDifficulty(ctx, game, w, h, t) {
+  const d = DIFFICULTIES[game.difficulty]
+  const y = h * 0.67
+  ctx.save()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '3px'
+
+  ctx.font = '13px "Share Tech Mono", monospace'
+  ctx.fillStyle = '#9fb8c0'
+  ctx.shadowColor = '#9fb8c0'
+  ctx.shadowBlur = 4
+  ctx.fillText('DIFFICULTY', w / 2, y - 30)
+
+  // selected level, with chevrons either side
+  ctx.font = '600 26px "Cinzel", serif'
+  ctx.fillStyle = '#bff6ff'
+  ctx.shadowColor = '#5fe8ff'
+  ctx.shadowBlur = 14
+  ctx.fillText(d.name, w / 2, y)
+
+  const nudge = Math.sin(t * 4) * 3
+  const half = Math.max(110, ctx.measureText(d.name).width / 2 + 40)
+  ctx.strokeStyle = '#7fe8ff'
+  ctx.lineWidth = 2
+  ctx.shadowBlur = 8
+  ctx.beginPath()
+  ctx.moveTo(w / 2 - half - nudge + 7, y - 9)
+  ctx.lineTo(w / 2 - half - nudge, y)
+  ctx.lineTo(w / 2 - half - nudge + 7, y + 9)
+  ctx.moveTo(w / 2 + half + nudge - 7, y - 9)
+  ctx.lineTo(w / 2 + half + nudge, y)
+  ctx.lineTo(w / 2 + half + nudge - 7, y + 9)
+  ctx.stroke()
+
+  // shields bar preview
+  const bw = 200
+  const bx = w / 2 - bw / 2
+  const by = y + 24
+  ctx.shadowBlur = 0
+  ctx.strokeStyle = 'rgba(127, 232, 255, 0.6)'
+  ctx.lineWidth = 1
+  ctx.strokeRect(bx + 0.5, by + 0.5, bw, 9)
+  ctx.fillStyle = '#7fe8ff'
+  ctx.fillRect(bx + 2, by + 2, bw - 3, 6)
+  ctx.fillStyle = '#030405'
+  for (let i = 1; i < d.segments; i++) {
+    ctx.fillRect(bx + 1 + ((bw - 1) * i) / d.segments, by + 2, 2, 6)
+  }
+
+  ctx.font = '12px "Share Tech Mono", monospace'
+  ctx.fillStyle = '#9fb8c0'
+  ctx.fillText(
+    `${d.segments} SHIELD SEGMENTS  ·  ${d.segments + 1} HITS`,
+    w / 2,
+    by + 26,
+  )
+  ctx.restore()
 }

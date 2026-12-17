@@ -290,7 +290,14 @@ function drawComplete(ctx, game, w, h, t) {
   ctx.font = `600 52px ${TITLE}`
   glowText(ctx, 'CAVERN CLEARED', w / 2, h / 2 - 120, '#bff6ff', 24)
   ctx.font = `600 18px ${TITLE}`
-  glowText(ctx, game.level.name, w / 2, h / 2 - 78, '#9fb8c0', 6)
+  glowText(
+    ctx,
+    `${game.level.name}  ·  ${game.difficultyName}`,
+    w / 2,
+    h / 2 - 78,
+    '#9fb8c0',
+    6,
+  )
 
   if (r) {
     const rows = [

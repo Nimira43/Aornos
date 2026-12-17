@@ -1,7 +1,5 @@
 # Aornos
 
-## by Nick Rabone
-
 _Beneath the lake, nothing flies._
 
 A Thrust / Gravitar-style cave flyer with R-Type elements. Vanilla JS, Canvas 2D, Vite.
@@ -38,6 +36,7 @@ npm run dev
 - [x] 5: Wall turrets (track, telegraph, fire), beam swallows enemy shots, fuel cells and tractor beam, score
 - [x] 6: Reactor heart (full-charge beam to overload), rising collapse front with countdown, bay pointer, dock in the bay to clear the cavern, score breakdown
 - [x] Orb and tether removed after play-testing (didn't earn its place)
+- [x] Difficulty on the title screen (← →, remembered): Very Easy 16 / Easy 8 / Normal 4 / Hard 2 shield segments
 - [x] 7: The Lamassu guardian: wards the reactor, rotating armour ring with gaps (tap shots blocked, beams pierce), telegraphed fans then spirals below half health, wake/ward banners, health bar
 - [ ] 8: Sound and polish
 - [ ] 9: Caverns II–VI

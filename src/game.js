@@ -7,6 +7,12 @@ import { Turret } from './entities/turret.js'
 import { Limpet } from './entities/limpet.js'
 import { Reactor, Collapse, Shockwaves } from './entities/reactor.js'
 import { Guardian } from './entities/guardian.js'
+import {
+  DIFFICULTIES,
+  loadDifficulty,
+  saveDifficulty,
+  applyDifficulty,
+} from './difficulty.js'
 import { FuelCell } from './entities/fuelCell.js'
 import { collideCircle } from './physics/collide.js'
 import { Camera } from './camera.js'
@@ -17,6 +23,8 @@ import level1 from './level/levels/01-the-throat.json'
 export class Game {
   constructor() {
     this.state = 'title'
+    this.difficulty = loadDifficulty()
+    applyDifficulty(this.difficulty)
     this.time = 0
     this.stateTime = 0
     this.level = loadLevel(level1)
@@ -75,7 +83,12 @@ export class Game {
     this.banner.t = 0
   }
 
+  get difficultyName() {
+    return DIFFICULTIES[this.difficulty].name
+  }
+
   newGame() {
+    applyDifficulty(this.difficulty)
     this.lives = 3
     this.score = 0
     // destroyed turrets and collected fuel stay gone between lives, as in Thrust
@@ -95,9 +108,19 @@ export class Game {
     this.stateTime += dt
 
     switch (this.state) {
-      case 'title':
+      case 'title': {
+        const left = input.consume('ArrowLeft') || input.consume('KeyA')
+        const right = input.consume('ArrowRight') || input.consume('KeyD')
+        if (left || right) {
+          const n = DIFFICULTIES.length
+          this.difficulty = (this.difficulty + (right ? 1 : -1) + n) % n
+          this.difficultyFlash = 1
+          saveDifficulty(this.difficulty)
+          applyDifficulty(this.difficulty)
+        }
         if (input.consume('Space') || input.consume('Enter')) this.newGame()
         return
+      }
 
       case 'play':
         if (input.consume('KeyP') || input.consume('Escape')) {

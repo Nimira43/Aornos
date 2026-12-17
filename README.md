@@ -1,5 +1,7 @@
 # Aornos
 
+## by Nick Rabone
+
 _Beneath the lake, nothing flies._
 
 A Thrust / Gravitar-style cave flyer with R-Type elements. Vanilla JS, Canvas 2D, Vite.
@@ -18,11 +20,12 @@ npm run dev
 | ← / → (A / D) | Rotate                                                 |
 | ↑ (W)         | Thrust                                                 |
 | Shift         | Shield (burns fuel; bounce off walls instead of dying) |
+| M             | Sound on / off                                         |
 | R             | Reset to spawn                                         |
 | P / Esc       | Pause                                                  |
 | `             | Tuning panel                                           |
 
-## Status: milestones 1–7
+## Status: milestones 1–8
 
 - [x] Ship physics: fixed 120 Hz timestep, gravity, drag, fuel
 - [x] Vector cave levels from JSON, spatial-hash collision, death and respawn
@@ -38,7 +41,7 @@ npm run dev
 - [x] Orb and tether removed after play-testing (didn't earn its place)
 - [x] Difficulty on the title screen (← →, remembered): Very Easy 16 / Easy 8 / Normal 4 / Hard 2 shield segments
 - [x] 7: The Lamassu guardian: wards the reactor, rotating armour ring with gaps (tap shots blocked, beams pierce), telegraphed fans then spirals below half health, wake/ward banners, health bar
-- [ ] 8: Sound and polish
+- [x] 8: Synthesised sound (Web Audio, no files): thrust, deflector, charge, tractor, shots, hits, explosions, the reactor's heartbeat, the Lamassu's growl, countdown beeps, collapse rumble, cave drone, docking chime; M to mute (remembered). Polish: screen flashes, fade-in on each life, vignette, best score per difficulty
 - [ ] 9: Caverns II–VI
 
 ## Debugging
@@ -61,6 +64,10 @@ src/
   config.js      every feel number
   tune.js        live tuning panel
   camera.js      follow, lookahead, shake
+  difficulty.js  difficulty levels (shield segments), saved choice
+  scores.js      best score per difficulty
+  audio/
+    sfx.js       all sound, synthesised with Web Audio
   input.js
   physics/
     collide.js   segment grid, circle-vs-wall, point-in-polygon

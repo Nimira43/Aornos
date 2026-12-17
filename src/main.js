@@ -4,6 +4,7 @@ import { startLoop } from './loop.js'
 import { Game } from './game.js'
 import { Renderer } from './render/renderer.js'
 import { initTuner } from './tune.js'
+import { sfx } from './audio/sfx.js'
 
 async function boot() {
   // Web fonts aren't ready on the first frame; wait so the title doesn't flash a fallback.
@@ -20,11 +21,19 @@ async function boot() {
   const renderer = new Renderer(document.getElementById('game'))
   const game = new Game()
   initTuner()
-  if (import.meta.env.DEV) window.__aornos = game // console access while developing
+  // browsers only start audio after a gesture: any key will do
+  window.addEventListener('keydown', () => sfx.unlock())
+  if (import.meta.env.DEV) {
+    window.__aornos = game // console access while developing
+    window.__sfx = sfx
+  }
 
   startLoop(
     (dt) => game.update(dt),
-    () => renderer.render(game),
+    () => {
+      renderer.render(game)
+      game.updateAudio()
+    },
     () => input.endFrame(),
   )
 }

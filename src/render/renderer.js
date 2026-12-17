@@ -31,6 +31,49 @@ export class Renderer {
     this.canvas.height = Math.round(this.h * this.dpr)
     this.canvas.style.width = this.w + 'px'
     this.canvas.style.height = this.h + 'px'
+    this.makeVignette()
+  }
+
+  /** Dark edges, drawn once per resize: adds depth to the cavern. */
+  makeVignette() {
+    const v = document.createElement('canvas')
+    v.width = this.canvas.width
+    v.height = this.canvas.height
+    const c = v.getContext('2d')
+    const r = Math.hypot(v.width, v.height) / 2
+    const g = c.createRadialGradient(
+      v.width / 2,
+      v.height / 2,
+      r * 0.45,
+      v.width / 2,
+      v.height / 2,
+      r,
+    )
+    g.addColorStop(0, 'rgba(0, 0, 0, 0)')
+    g.addColorStop(1, 'rgba(0, 0, 0, 0.6)')
+    c.fillStyle = g
+    c.fillRect(0, 0, v.width, v.height)
+    this.vignette = v
+  }
+
+  /** Vignette, then white flash and black fade overlays. */
+  drawOverlays(game) {
+    const ctx = this.ctx
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 1
+    ctx.drawImage(this.vignette, 0, 0)
+    if (game.flash > 0) {
+      ctx.globalAlpha = Math.min(1, game.flash) * 0.55
+      ctx.fillStyle = '#f2fdff'
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height)
+    }
+    if (game.fade > 0) {
+      ctx.globalAlpha = Math.min(1, game.fade)
+      ctx.fillStyle = '#030405'
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height)
+    }
+    ctx.globalAlpha = 1
   }
 
   makeDust(level) {
@@ -85,6 +128,7 @@ export class Renderer {
     const cam = game.camera
     this.worldTransform(cam.x + cam.sx, cam.y + cam.sy)
     this.drawWorld(game, t, true)
+    this.drawOverlays(game)
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
     drawHud(ctx, game, this.w, this.h)

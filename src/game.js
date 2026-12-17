@@ -7,6 +7,8 @@ import { Turret } from './entities/turret.js'
 import { Limpet } from './entities/limpet.js'
 import { Reactor, Collapse, Shockwaves } from './entities/reactor.js'
 import { Guardian } from './entities/guardian.js'
+import { sfx } from './audio/sfx.js'
+import { bestFor, recordBest } from './scores.js'
 import {
   DIFFICULTIES,
   loadDifficulty,
@@ -24,6 +26,9 @@ export class Game {
   constructor() {
     this.state = 'title'
     this.difficulty = loadDifficulty()
+    this.flash = 0 // white screen flash on big events
+    this.fade = 0 // black fade-in on each new life
+    this.newBest = false
     applyDifficulty(this.difficulty)
     this.time = 0
     this.stateTime = 0
@@ -81,13 +86,25 @@ export class Game {
     this.collapse.reset()
     this.guardian?.sleep() // it settles back to sleep, but keeps its wounds
     this.banner.t = 0
+    this.fade = 1
   }
 
   get difficultyName() {
     return DIFFICULTIES[this.difficulty].name
   }
 
+  bestFor(d) {
+    return bestFor(d)
+  }
+
+  /** Save the score if it's a new best for this difficulty. */
+  recordScore() {
+    this.newBest = recordBest(this.difficulty, this.score)
+  }
+
   newGame() {
+    sfx.start()
+    this.newBest = false
     applyDifficulty(this.difficulty)
     this.lives = 3
     this.score = 0
@@ -115,6 +132,7 @@ export class Game {
           const n = DIFFICULTIES.length
           this.difficulty = (this.difficulty + (right ? 1 : -1) + n) % n
           this.difficultyFlash = 1
+          sfx.ui()
           saveDifficulty(this.difficulty)
           applyDifficulty(this.difficulty)
         }
@@ -143,6 +161,7 @@ export class Game {
             this.resetPositions()
             this.setState('play')
           } else {
+            this.recordScore()
             this.setState('gameover')
           }
         }
@@ -172,6 +191,8 @@ export class Game {
     this.particles.update(dt)
     this.shockwaves.update(dt)
     this.banner.t = Math.max(0, this.banner.t - dt)
+    this.flash = Math.max(0, this.flash - dt * 1.6)
+    this.fade = Math.max(0, this.fade - dt * 2.5)
     this.camera.update(dt, this.ship)
   }
 
@@ -196,6 +217,7 @@ export class Game {
     this.updateTurrets(dt)
     this.updateGuardian(dt)
     this.updateEscape(dt)
+    this.updateHeartbeat()
     this.updateFuel(dt)
     this.bullets.update(dt, level, (b, hit) => this.bulletHitWall(b, hit))
     this.resolveBullets()
@@ -232,6 +254,7 @@ export class Game {
   }
 
   releaseMooring() {
+    sfx.release()
     const { ship } = this
     this.mooring.active = false
     ship.pinned = false
@@ -319,6 +342,7 @@ export class Game {
       life: 1.1,
     })
     this.muzzle(n.x, n.y, n.cx, n.cy, 4)
+    sfx.shot()
   }
 
   fireBeam(charge) {
@@ -341,9 +365,11 @@ export class Game {
 
     this.muzzle(n.x, n.y, n.cx, n.cy, 10 + charge * 30)
     this.camera.shake(1.5 + charge * 7)
+    sfx.beam(charge)
   }
 
   bulletHitWall(b, hit) {
+    sfx.tick()
     if (b.kind === 'beam') {
       for (let i = 0; i < 2 + Math.round(b.charge * 3); i++) {
         this.sparks(hit.x, hit.y, hit.nx, hit.ny, '#bff6ff')
@@ -363,6 +389,7 @@ export class Game {
     for (const t of this.enemies) {
       if (!t.update(dt, this.ship, this.level, active, armed)) continue
       const m = t.muzzle()
+      sfx.enemyShot()
       const s = t.shotSpeed
       this.bullets.spawn(m.x, m.y, Math.cos(t.aim) * s, Math.sin(t.aim) * s, {
         kind: 'shot',
@@ -391,12 +418,14 @@ export class Game {
 
   damageTurret(t, amount) {
     if (t.dead) return
+    sfx.enemyHit()
     t.hp -= amount
     t.flash = 1
     if (t.hp <= 0) this.destroyTurret(t)
   }
 
   destroyTurret(t) {
+    sfx.explode(t.r > 10 ? 1 : 0.7)
     t.dead = true
     this.score += t.score
     const colours = ['#ff5a4a', '#ff3020', '#ffffff', '#8fa5ae', '#bff6ff']
@@ -434,6 +463,7 @@ export class Game {
           b.alive = false
           if (ship.shield) {
             this.sparks(b.x, b.y, b.x - ship.x, b.y - ship.y, '#9ff6ff', 8)
+            sfx.deflect()
           } else {
             this.hitShip(b)
           }
@@ -581,6 +611,7 @@ export class Game {
     }
     ship.shields = Math.max(0, ship.shields - CONFIG.shieldHit)
     ship.invuln = CONFIG.hitInvuln
+    sfx.hullHit()
 
     // a small shove in the direction of the shot
     const sp = Math.hypot(b.vx, b.vy) || 1
@@ -613,6 +644,7 @@ export class Game {
       if (!f.update(dt, ship)) continue
       ship.fuel = Math.min(CONFIG.fuelMax, ship.fuel + CONFIG.fuelCellAmount)
       this.score += 100
+      sfx.fuel()
       for (let i = 0; i < 24; i++) {
         const a = Math.random() * Math.PI * 2
         const v = 30 + Math.random() * 90
@@ -681,6 +713,7 @@ export class Game {
     const s = CONFIG.guardianShotSpeed
     const ev = gd.update(dt, this.ship, armed, (a) => {
       const r = gd.ringR + 8
+      sfx.guardianShot()
       this.bullets.spawn(
         gd.x + Math.cos(a) * r,
         gd.y + Math.sin(a) * r,
@@ -690,6 +723,7 @@ export class Game {
       )
     })
     if (ev === 'wake') {
+      sfx.wake()
       this.showBanner('THE LAMASSU WAKES', 'find the gaps in its armour')
       this.shockwaves.add(gd.x, gd.y, 140, 0.7, '#ff5a4a')
       this.camera.shake(5)
@@ -708,6 +742,8 @@ export class Game {
     if (d < gd.coreR + b.r) {
       if (b.hits.includes(gd.id)) return false
       gd.hp -= b.damage
+      sfx.enemyHit()
+      if (!gd.awake) sfx.wake()
       gd.flash = 1
       if (!gd.awake) {
         gd.awake = true
@@ -729,6 +765,7 @@ export class Game {
       if (gd.plateAt(Math.atan2(dy, dx))) {
         b.alive = false
         this.sparks(b.x, b.y, dx, dy, '#8fa5ae', 4)
+        sfx.armour()
         return true
       }
     }
@@ -736,6 +773,8 @@ export class Game {
   }
 
   destroyGuardian() {
+    sfx.bigExplode()
+    this.flash = 0.8
     const gd = this.guardian
     gd.dead = true
     this.score += 2500
@@ -765,9 +804,49 @@ export class Game {
     )
   }
 
+  // ------------------------------------------------------------------ audio
+
+  /** The reactor's lub-dub, heard more loudly the closer you fly. */
+  updateHeartbeat() {
+    const re = this.reactor
+    if (!re || re.destroyed || this.state !== 'play') {
+      this.prevBeat = null
+      return
+    }
+    const ph = (this.time * 1.1) % 1 // same rhythm as the drawn heart
+    const prev = this.prevBeat ?? ph
+    this.prevBeat = ph
+    const d = Math.hypot(this.ship.x - re.x, this.ship.y - re.y)
+    const vol = Math.max(0, 1 - d / 1100)
+    if (prev < 0.1 && ph >= 0.1) sfx.heartbeat(vol, false)
+    if (prev < 0.28 && ph >= 0.28) sfx.heartbeat(vol, true)
+  }
+
+  /** Called once per rendered frame: mute key and the continuous sounds. */
+  updateAudio() {
+    if (input.consume('KeyM')) sfx.toggleMute()
+    const live =
+      this.state === 'play' && this.ship.alive && !this.mooring.active
+    const c = this.collapse
+    sfx.updateLoops({
+      thrust: live && this.ship.thrusting,
+      shield: live && this.ship.shield,
+      charge: live ? this.ship.charge : 0,
+      tractor: live && this.fuelCells.some((f) => f.beamed && !f.taken),
+      rumble:
+        c.active && this.state !== 'paused'
+          ? 0.4 + 0.6 * (1 - c.time / c.total)
+          : 0,
+      drone: this.state !== 'title' && this.state !== 'paused',
+    })
+  }
+
   // ---------------------------------------------------- reactor + escape
 
   overload() {
+    sfx.overload()
+    this.flash = 1
+    this.lastSec = Math.ceil(CONFIG.escapeTime)
     const re = this.reactor
     re.destroyed = true
     re.hint = 0
@@ -811,6 +890,11 @@ export class Game {
     const c = this.collapse
     if (!c.active) return
     c.update(dt)
+    const sec = Math.ceil(c.time)
+    if (sec !== this.lastSec) {
+      if (this.state === 'play') sfx.countdown(sec <= 10)
+      this.lastSec = sec
+    }
     const { ship } = this
 
     // the cavern shakes and sheds debris the whole way up
@@ -851,6 +935,7 @@ export class Game {
   }
 
   dock() {
+    sfx.dock()
     const { ship } = this
     const c = this.collapse
     c.active = false
@@ -868,10 +953,13 @@ export class Game {
     this.result = { timeBonus, shieldBonus, fuelBonus, before: this.score }
     this.score += timeBonus + shieldBonus + fuelBonus
     this.camera.shake(3)
+    this.recordScore()
     this.setState('complete')
   }
 
   killShip() {
+    sfx.shipExplode()
+    this.flash = Math.max(this.flash, 0.35)
     const { ship } = this
     ship.alive = false
     ship.thrusting = false

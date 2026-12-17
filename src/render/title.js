@@ -140,5 +140,15 @@ function drawDifficulty(ctx, game, w, h, t) {
     w / 2,
     by + 26,
   )
+
+  const best = game.bestFor(game.difficulty)
+  if (best > 0) {
+    ctx.fillStyle = '#bff6ff'
+    ctx.fillText(`BEST  ${String(best).padStart(6, '0')}`, w / 2, by + 46)
+  }
+
+  ctx.globalAlpha = 0.45
+  ctx.fillStyle = '#9fb8c0'
+  ctx.fillText('M  SOUND ON / OFF', w / 2, h - 28)
   ctx.restore()
 }

@@ -202,7 +202,7 @@ export function drawHud(ctx, game, w, h) {
   ctx.globalAlpha = 0.45
   ctx.fillStyle = '#9eefff'
   ctx.fillText(
-    '← → ROTATE   ↑ THRUST   SHIFT DEFLECTOR/TRACTOR   SPACE FIRE (HOLD: BEAM)   R RESET   P PAUSE   ` TUNE',
+    '← → ROTATE   ↑ THRUST   SHIFT DEFLECTOR/TRACTOR   SPACE FIRE (HOLD: BEAM)   R RESET   P PAUSE   M SOUND   ` TUNE',
     w / 2,
     h - 26,
   )
@@ -318,6 +318,11 @@ function drawComplete(ctx, game, w, h, t) {
     if (game.stateTime > 2) {
       ctx.textAlign = 'center'
       ctx.font = `22px ${MONO}`
+      if (game.newBest && Math.floor(t * 3) % 2 === 0) {
+        ctx.font = `600 18px ${TITLE}`
+        glowText(ctx, 'NEW BEST', w / 2, h / 2 + 72, '#ffffff', 12)
+        ctx.font = `22px ${MONO}`
+      }
       glowText(
         ctx,
         `SCORE  ${String(game.score).padStart(6, '0')}`,

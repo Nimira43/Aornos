@@ -19,7 +19,7 @@ import { FuelCell } from './entities/fuelCell.js'
 import { collideCircle } from './physics/collide.js'
 import { Camera } from './camera.js'
 import { Particles } from './render/particles.js'
-import level1 from './level/levels/01-the-throat.json'
+import { LEVELS } from './level/levels/index.js'
 
 // States: title | play | paused | dead | gameover
 export class Game {
@@ -32,29 +32,57 @@ export class Game {
     applyDifficulty(this.difficulty)
     this.time = 0
     this.stateTime = 0
-    this.level = loadLevel(level1)
     this.ship = new Ship()
     this.bullets = new Bullets(240)
     this.camera = new Camera()
     this.particles = new Particles(1600)
-    this.turrets = this.level.turrets.map((t, i) => new Turret(t, i))
-    this.limpets = this.level.limpets.map((l, i) => new Limpet(l, 100 + i))
-    this.enemies = [...this.turrets, ...this.limpets]
-    this.reactor = this.level.reactor ? new Reactor(this.level.reactor) : null
-    this.guardian = this.level.guardian
-      ? new Guardian(this.level.guardian)
-      : null
     this.banner = { text: '', sub: '', t: 0 } // big centred announcements
     this.collapse = new Collapse()
     this.shockwaves = new Shockwaves()
     this.result = null // score breakdown when the cavern is cleared
-    this.fuelCells = this.level.fuel.map((f) => new FuelCell(f))
+    this.levelIndex = 0
+    this.startLevel = 0 // chosen on the title screen; past cavern I is practice
+    this.practice = false
+    this.loadLevelIndex(0)
     this.lives = 3
     this.score = 0
     this.mooring = { active: false, timer: 0, hold: 1.8 }
     this.grace = 0 // turrets hold fire while this counts down after launch
     this.weapon = { hold: 0, cooldown: 0 }
     this.resetPositions()
+  }
+
+  /** Build cavern i and everything in it. */
+  loadLevelIndex(i) {
+    this.levelIndex = i
+    this.level = loadLevel(LEVELS[i])
+    this.turrets = this.level.turrets.map((t, k) => new Turret(t, k))
+    this.limpets = this.level.limpets.map((l, k) => new Limpet(l, 100 + k))
+    this.enemies = [...this.turrets, ...this.limpets]
+    this.reactor = this.level.reactor ? new Reactor(this.level.reactor) : null
+    this.guardian = this.level.guardian
+      ? new Guardian(this.level.guardian)
+      : null
+    this.fuelCells = this.level.fuel.map((f) => new FuelCell(f))
+    this.collapse.reset()
+    this.shockwaves.list = []
+    this.particles.pool.forEach((p) => (p.alive = false))
+  }
+
+  get isLastLevel() {
+    return this.levelIndex === LEVELS.length - 1
+  }
+
+  get escapeTime() {
+    return this.level.escapeTime ?? CONFIG.escapeTime
+  }
+
+  /** On to the next cavern, keeping score and ships. */
+  nextLevel() {
+    this.loadLevelIndex(this.levelIndex + 1)
+    this.result = null
+    this.resetPositions()
+    this.setState('play')
   }
 
   setState(s) {
@@ -99,13 +127,17 @@ export class Game {
 
   /** Save the score if it's a new best for this difficulty. */
   recordScore() {
-    this.newBest = recordBest(this.difficulty, this.score)
+    // practice runs (started past cavern I) don't count towards the best
+    this.newBest = !this.practice && recordBest(this.difficulty, this.score)
   }
 
   newGame() {
     sfx.start()
     this.newBest = false
     applyDifficulty(this.difficulty)
+    this.practice = this.startLevel > 0
+    if (this.levelIndex !== this.startLevel)
+      this.loadLevelIndex(this.startLevel)
     this.lives = 3
     this.score = 0
     // destroyed turrets and collected fuel stay gone between lives, as in Thrust
@@ -135,6 +167,16 @@ export class Game {
           sfx.ui()
           saveDifficulty(this.difficulty)
           applyDifficulty(this.difficulty)
+        }
+        // ↑ ↓ picks the starting cavern (practice, if it isn't the first)
+        const up = input.consume('ArrowUp') || input.consume('KeyW')
+        const down = input.consume('ArrowDown') || input.consume('KeyS')
+        if (up || down) {
+          const n = LEVELS.length
+          this.startLevel = (this.startLevel + (down ? 1 : -1) + n) % n
+          sfx.ui()
+          this.loadLevelIndex(this.startLevel) // the title drifts through it
+          this.resetPositions()
         }
         if (input.consume('Space') || input.consume('Enter')) this.newGame()
         return
@@ -173,7 +215,19 @@ export class Game {
           this.stateTime > 2 &&
           (input.consume('Space') || input.consume('Enter'))
         ) {
-          this.newGame() // one cavern for now: fly it again
+          if (this.isLastLevel) this.setState('victory')
+          else this.nextLevel()
+        }
+        break
+
+      case 'victory':
+        if (
+          this.stateTime > 3 &&
+          (input.consume('Space') || input.consume('Enter'))
+        ) {
+          this.loadLevelIndex(this.startLevel)
+          this.resetPositions()
+          this.setState('title')
         }
         break
 
@@ -183,6 +237,8 @@ export class Game {
           this.stateTime > 1 &&
           (input.consume('Space') || input.consume('Enter'))
         ) {
+          this.loadLevelIndex(this.startLevel)
+          this.resetPositions()
           this.setState('title')
         }
         break
@@ -293,7 +349,8 @@ export class Game {
 
     const canFire = controllable && !this.mooring.active
     // a tap so quick it began and ended between physics steps still counts
-    const tapped = input.consume('Space') || input.consume('KeyZ')
+    // only read taps when you can fire, so menus and the results screen still get Space
+    const tapped = canFire && (input.consume('Space') || input.consume('KeyZ'))
     if (canFire && tapped && !input.fire && w.hold === 0) {
       if (w.cooldown <= 0) {
         this.fireShot()
@@ -484,7 +541,7 @@ export class Game {
           re.flash = 1
           if (warded) {
             re.hint = 2.5
-            re.hintText = 'THE LAMASSU WARDS THE HEART'
+            re.hintText = `${this.guardian.name} WARDS THE HEART`
             this.sparks(b.x, b.y, b.x - re.x, b.y - re.y, '#bff6ff', 8)
           } else if (b.hits.includes(999)) {
             // spent on the guardian: it can't also overload the heart
@@ -724,7 +781,7 @@ export class Game {
     })
     if (ev === 'wake') {
       sfx.wake()
-      this.showBanner('THE LAMASSU WAKES', 'find the gaps in its armour')
+      this.showBanner(`${gd.name} WAKES`, 'find the gaps in its armour')
       this.shockwaves.add(gd.x, gd.y, 140, 0.7, '#ff5a4a')
       this.camera.shake(5)
     }
@@ -748,7 +805,7 @@ export class Game {
       if (!gd.awake) {
         gd.awake = true
         gd.wakeT = 0
-        this.showBanner('THE LAMASSU WAKES', 'find the gaps in its armour')
+        this.showBanner(`${gd.name} WAKES`, 'find the gaps in its armour')
       }
       this.sparks(b.x, b.y, -b.vx, -b.vy, '#ffffff', b.kind === 'beam' ? 18 : 6)
       if (gd.hp <= 0) this.destroyGuardian()
@@ -846,7 +903,7 @@ export class Game {
   overload() {
     sfx.overload()
     this.flash = 1
-    this.lastSec = Math.ceil(CONFIG.escapeTime)
+    this.lastSec = Math.ceil(this.escapeTime)
     const re = this.reactor
     re.destroyed = true
     re.hint = 0
@@ -882,7 +939,7 @@ export class Game {
     // the collapse starts below the heart and reaches the bay roof at zero
     const bay = this.level.bay
     const endY = bay ? bay.top : this.level.bounds.minY
-    this.collapse.start(re.y + 240, endY, CONFIG.escapeTime)
+    this.collapse.start(re.y + 240, endY, this.escapeTime)
   }
 
   updateEscape(dt) {
@@ -953,6 +1010,9 @@ export class Game {
     this.result = { timeBonus, shieldBonus, fuelBonus, before: this.score }
     this.score += timeBonus + shieldBonus + fuelBonus
     this.camera.shake(3)
+    const before = this.lives
+    this.lives = Math.min(5, this.lives + 1) // a ship for every cavern cleared
+    this.result.ship = this.lives > before
     this.recordScore()
     this.setState('complete')
   }

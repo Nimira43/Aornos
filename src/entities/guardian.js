@@ -8,9 +8,12 @@ const GAPS = new Set([0, 4]) // two open slots, opposite each other
 // must find the gaps, a charged beam punches straight through. It sleeps until
 // you come near, and every attack is telegraphed by a glow building in the eye.
 export class Guardian {
-  constructor({ x, y }) {
+  constructor({ x, y, name = 'THE LAMASSU', hp, rate = 1 }) {
     this.homeX = x
     this.homeY = y
+    this.name = name
+    this.baseHp = hp // falls back to CONFIG.guardianHp
+    this.rate = rate // >1 attacks more often
     this.coreR = 14
     this.ringR = 34
     this.id = 999 // for piercing-beam hit tracking
@@ -18,7 +21,7 @@ export class Guardian {
   }
 
   reset() {
-    this.hpMax = CONFIG.guardianHp
+    this.hpMax = this.baseHp ?? CONFIG.guardianHp
     this.hp = this.hpMax
     this.dead = false
     this.deadTime = 0
@@ -134,7 +137,7 @@ export class Guardian {
       for (let i = 0; i < n; i++) fire(aim + spread * (i / (n - 1) - 0.5))
     }
     this.pattern++
-    this.attackT = this.phase2 ? 2.6 : 3.2
+    this.attackT = (this.phase2 ? 2.6 : 3.2) / this.rate
     this.tele = 0
     return null
   }

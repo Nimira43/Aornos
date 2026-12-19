@@ -100,7 +100,10 @@ export class Renderer {
 
   render(game) {
     const ctx = this.ctx
-    if (!this.dust) this.makeDust(game.level)
+    if (this.dustLevel !== game.level) {
+      this.makeDust(game.level)
+      this.dustLevel = game.level
+    }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalCompositeOperation = 'source-over'

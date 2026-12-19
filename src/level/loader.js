@@ -96,6 +96,7 @@ export function loadLevel(data) {
     limpets: data.limpets || [],
     reactor: data.reactor || null,
     guardian: data.guardian || null,
+    escapeTime: data.escapeTime ?? null,
     fuel: data.fuel || [],
     bounds: bboxOf(walls),
 

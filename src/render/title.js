@@ -1,13 +1,14 @@
 import { DIFFICULTIES } from '../difficulty.js'
+import { LEVELS } from '../level/levels/index.js'
 
 // Title screen. A bird crosses the sky above the lake... and drops.
 
-function drawBird(ctx, w, h, t) {
+export function drawBird(ctx, w, h, t) {
   const period = 10
   const ph = t % period
   const flyT = 3.5
   const speed = (w * 0.55) / flyT
-  const y0 = h * 0.18
+  const y0 = h * 0.09
   let x,
     y,
     rot = 0,
@@ -48,7 +49,7 @@ export function drawTitle(ctx, game, w, h) {
   ctx.textBaseline = 'middle'
 
   const size = Math.min(w * 0.13, 128)
-  const ty = h * 0.42
+  const ty = h * 0.3
 
   ctx.font = `600 ${size}px "Cinzel", serif`
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(size * 0.08)}px`
@@ -74,7 +75,7 @@ export function drawTitle(ctx, game, w, h) {
     ctx.fillStyle = '#e6f7fa'
     ctx.shadowColor = '#e6f7fa'
     ctx.shadowBlur = 10
-    ctx.fillText('PRESS SPACE', w / 2, h * 0.86)
+    ctx.fillText('PRESS SPACE', w / 2, h * 0.9)
   }
   ctx.restore()
 
@@ -85,7 +86,7 @@ export function drawTitle(ctx, game, w, h) {
 /** ←  NORMAL  →  with a preview of the shields bar it gives you. */
 function drawDifficulty(ctx, game, w, h, t) {
   const d = DIFFICULTIES[game.difficulty]
-  const y = h * 0.67
+  const y = h * 0.55
   ctx.save()
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -147,8 +148,40 @@ function drawDifficulty(ctx, game, w, h, t) {
     ctx.fillText(`BEST  ${String(best).padStart(6, '0')}`, w / 2, by + 46)
   }
 
+  // starting cavern: ↑ ↓
+  const cy = by + 78
+  const lv = LEVELS[game.startLevel]
+  ctx.fillStyle = '#9fb8c0'
+  ctx.fillText('CAVERN', w / 2, cy)
+  ctx.font = '600 17px "Cinzel", serif'
+  ctx.fillStyle = '#bff6ff'
+  ctx.shadowColor = '#5fe8ff'
+  ctx.shadowBlur = 8
+  ctx.fillText(lv.name, w / 2, cy + 22)
+  const cw = ctx.measureText(lv.name).width / 2 + 22
+  ctx.strokeStyle = '#7fe8ff'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  // little up/down chevrons either side of the name
+  for (const sx of [w / 2 - cw, w / 2 + cw]) {
+    ctx.moveTo(sx - 5, cy + 18)
+    ctx.lineTo(sx, cy + 13)
+    ctx.lineTo(sx + 5, cy + 18)
+    ctx.moveTo(sx - 5, cy + 26)
+    ctx.lineTo(sx, cy + 31)
+    ctx.lineTo(sx + 5, cy + 26)
+  }
+  ctx.stroke()
+  ctx.shadowBlur = 0
+  if (game.startLevel > 0) {
+    ctx.font = '12px "Share Tech Mono", monospace'
+    ctx.fillStyle = '#9fb8c0'
+    ctx.fillText('PRACTICE  ·  SCORES NOT SAVED', w / 2, cy + 44)
+  }
+
+  ctx.font = '12px "Share Tech Mono", monospace'
   ctx.globalAlpha = 0.45
   ctx.fillStyle = '#9fb8c0'
-  ctx.fillText('M  SOUND ON / OFF', w / 2, h - 28)
+  ctx.fillText('← →  DIFFICULTY     ↑ ↓  CAVERN     M  SOUND', w / 2, h - 28)
   ctx.restore()
 }

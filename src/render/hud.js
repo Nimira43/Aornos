@@ -100,7 +100,14 @@ export function drawHud(ctx, game, w, h) {
   ctx.textAlign = 'center'
   ctx.font = `600 16px ${TITLE}`
   ctx.globalAlpha = 0.8
-  glowText(ctx, level.name, w / 2, 18, '#9fb8c0', 6)
+  glowText(
+    ctx,
+    game.practice ? `${level.name}  ·  PRACTICE` : level.name,
+    w / 2,
+    18,
+    '#9fb8c0',
+    6,
+  )
   ctx.globalAlpha = 1
 
   // Launch bay
@@ -136,7 +143,7 @@ export function drawHud(ctx, game, w, h) {
     const bx = w / 2 - bw / 2
     ctx.textAlign = 'center'
     ctx.font = `600 15px ${TITLE}`
-    glowText(ctx, 'THE LAMASSU', w / 2, 44, '#9fb8c0', 6)
+    glowText(ctx, gd.name, w / 2, 44, '#9fb8c0', 6)
     ctx.strokeStyle = 'rgba(255, 90, 74, 0.7)'
     ctx.lineWidth = 1
     ctx.strokeRect(bx + 0.5, 66.5, bw, 8)
@@ -222,6 +229,8 @@ export function drawHud(ctx, game, w, h) {
     }
   } else if (game.state === 'complete') {
     drawComplete(ctx, game, w, h, t)
+  } else if (game.state === 'victory') {
+    drawVictory(ctx, game, w, h, t)
   } else if (game.state === 'paused') {
     ctx.font = `64px ${WARN}`
     glowText(ctx, 'PAUSED', w / 2, h / 2, '#7fe8ff', 18)
@@ -331,11 +340,104 @@ function drawComplete(ctx, game, w, h, t) {
         '#bff6ff',
         10,
       )
+      if (r.ship) {
+        ctx.font = `15px ${MONO}`
+        glowText(ctx, '+1 SHIP', w / 2, h / 2 + 128, '#9fb8c0', 4)
+      }
       if (Math.floor(t * 2) % 2 === 0) {
         ctx.font = `30px ${WARN}`
-        glowText(ctx, 'PRESS SPACE', w / 2, h / 2 + 150, '#7fe8ff', 10)
+        glowText(
+          ctx,
+          game.isLastLevel ? 'PRESS SPACE' : 'PRESS SPACE TO DESCEND',
+          w / 2,
+          h / 2 + 165,
+          '#7fe8ff',
+          10,
+        )
       }
     }
   }
   ctx.restore()
+}
+
+/** The ending: all three hearts stilled, and a bird crosses the lake safely. */
+function drawVictory(ctx, game, w, h, t) {
+  const k = Math.min(1, game.stateTime / 1.5)
+  ctx.save()
+  ctx.globalAlpha = k
+  ctx.fillStyle = '#030405'
+  ctx.fillRect(0, 0, w, h)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+
+  ctx.font = `600 ${Math.min(64, w * 0.07)}px ${TITLE}`
+  glowText(ctx, 'AORNOS IS SILENT', w / 2, h * 0.36, '#bff6ff', 26)
+
+  if (game.stateTime > 1) {
+    ctx.globalAlpha = Math.min(1, (game.stateTime - 1) / 1)
+    ctx.font = `16px ${MONO}`
+    glowText(
+      ctx,
+      'THE HEART OF AVERNUS IS STILLED',
+      w / 2,
+      h * 0.36 + 56,
+      '#9fb8c0',
+      6,
+    )
+    glowText(
+      ctx,
+      'AND BIRDS FLY OVER THE LAKE AGAIN',
+      w / 2,
+      h * 0.36 + 82,
+      '#9fb8c0',
+      6,
+    )
+  }
+
+  if (game.stateTime > 2) {
+    ctx.globalAlpha = Math.min(1, (game.stateTime - 2) / 1)
+    ctx.font = `600 16px ${TITLE}`
+    glowText(ctx, game.difficultyName, w / 2, h * 0.6, '#9fb8c0', 6)
+    ctx.font = `26px ${MONO}`
+    glowText(
+      ctx,
+      `FINAL SCORE  ${String(game.score).padStart(6, '0')}`,
+      w / 2,
+      h * 0.6 + 36,
+      '#ffffff',
+      12,
+    )
+    if (game.newBest && Math.floor(t * 3) % 2 === 0) {
+      ctx.font = `600 18px ${TITLE}`
+      glowText(ctx, 'NEW BEST', w / 2, h * 0.6 + 72, '#bff6ff', 12)
+    }
+  }
+
+  if (game.stateTime > 3 && Math.floor(t * 2) % 2 === 0) {
+    ctx.globalAlpha = 1
+    ctx.font = `30px ${WARN}`
+    glowText(ctx, 'PRESS SPACE', w / 2, h * 0.85, '#7fe8ff', 10)
+  }
+  ctx.restore()
+
+  // this time the bird makes it across
+  if (game.stateTime > 1.5) {
+    const span = 9
+    const ph = (game.stateTime - 1.5) % span
+    const x = -30 + (w + 60) * (ph / span)
+    const y = h * 0.16 + Math.sin(ph * 2) * 10
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.strokeStyle = '#e8e2d0'
+    ctx.shadowColor = '#e8e2d0'
+    ctx.shadowBlur = 8
+    ctx.lineWidth = 1.6
+    const flap = Math.sin(ph * 14) * 6
+    ctx.beginPath()
+    ctx.moveTo(-11, -flap)
+    ctx.quadraticCurveTo(-5, -flap * 0.3 - 2, 0, 0)
+    ctx.quadraticCurveTo(5, -flap * 0.3 - 2, 11, -flap)
+    ctx.stroke()
+    ctx.restore()
+  }
 }
